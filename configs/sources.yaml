@@ -1,0 +1,32 @@
+project: EPIData Intelligence
+territory_uf: RJ
+status_note: "Itens marcados como pendente_verificacao devem ser validados no Passo 3."
+
+sources:
+  sinan_dengue:
+    name: "SINAN Dengue"
+    cid10: ["A90", "A91"]
+    granularity: "municipal_epi_week"
+    status: "pendente_verificacao"
+  sim_mortalidade:
+    name: "SIM Mortalidade"
+    cid10: ["A08", "A09", "A90", "A91"]
+    granularity: "municipal_month"
+    status: "pendente_verificacao"
+  sih_internacoes:
+    name: "SIH/SUS Internações (proxies gastroenterite)"
+    cid10: ["A08", "A09"]
+    granularity: "municipal_month"
+    status: "pendente_verificacao"
+  ibge_sidra:
+    name: "IBGE SIDRA (População e Censo)"
+    granularity: "municipal_year"
+    status: "pendente_verificacao"
+  ibge_malhas:
+    name: "IBGE Malhas Territoriais RJ"
+    granularity: "municipal"
+    status: "pendente_verificacao"
+  inmet_bdmep:
+    name: "INMET BDMEP (Estações RJ)"
+    granularity: "station_daily"
+    status: "pendente_verificacao"

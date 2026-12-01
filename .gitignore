@@ -1,0 +1,30 @@
+# Dados brutos e derivados (nunca versionar microdados ou camadas locais)
+data/raw/*
+data/staging/*
+data/analytics/*
+!data/raw/.gitkeep
+!data/staging/.gitkeep
+!data/analytics/.gitkeep
+
+# Segredos e variáveis de ambiente
+.env
+*.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+mlruns/
+
+# Node / React
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Logs e temporários
+*.log
+*.tmp

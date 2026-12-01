@@ -1,0 +1,14 @@
+mvp:
+  uf: "RJ"
+  ibge_code_digits: 7
+  initial_period_proposal: "2010-2025"
+  holdout_test_weeks: 52
+  forecast_horizon_weeks: 4
+  climate_lag_weeks:
+    min: 0
+    max: 8
+  model_lag_weeks:
+    min: 1
+    max: 8
+  small_cell_suppression_min_cases: 5
+  random_seed: 42
