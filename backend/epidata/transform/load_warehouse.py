@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 import pandas as pd
 import pyarrow.parquet as pq
 import psycopg
-from epidata.ingest.inmet_connector import DEFAULT_DB_URL
+
+DEFAULT_DB_URL = "postgresql://epidata_user:change_me_local@127.0.0.1:5432/epidata"
 
 
 def _latest_file(raw_dir: Path, pattern: str) -> Path | None:
@@ -142,7 +142,7 @@ def _upsert_series(conn, records: list[tuple]) -> int:
     return len(records)
 
 
-def load_sim_and_sih_series(conn, raw_dir: Path) -> int:
+def load_sim_sih_and_sinan(conn, raw_dir: Path) -> int:
     c6_to_c7 = _map_c6_to_c7(conn)
     pop_by_c7 = _pop_map(conn)
     total_upserted = 0
@@ -212,6 +212,40 @@ def load_sim_and_sih_series(conn, raw_dir: Path) -> int:
                     recs.append((c7, eixo_name, "mes", int(row["ano"]), int(row["mes"]), qtd, pop, taxa, run_id))
             total_upserted += _upsert_series(conn, recs)
 
+    # 3. SINAN Dengue (se já houver arquivo em data/raw/)
+    sinan_file = _latest_file(raw_dir, "sinan_dengue_*.parquet")
+    if sinan_file:
+        run_id = _latest_run_id(conn, "sinan_dengue_br")
+        cols = set(pq.read_schema(sinan_file).names)
+        mun_col = "ID_MN_RESI" if "ID_MN_RESI" in cols else next((c for c in cols if "MN_RESI" in c.upper() or "MUNIC" in c.upper()), None)
+        se_col = "SEM_NOT" if "SEM_NOT" in cols else next((c for c in cols if "SEM" in c.upper()), None)
+
+        if mun_col:
+            use_cols = [c for c in (mun_col, se_col) if c]
+            df = pq.read_table(sinan_file, columns=use_cols).to_pandas()
+            df["mun6"] = df[mun_col].astype(str).str.extract(r"(\d{6})")[0]
+            sub = df[df["mun6"].isin(c6_to_c7.keys())].copy()
+
+            if se_col:
+                se_str = sub[se_col].astype(str).str.extract(r"(\d{6})")[0].fillna("202301")
+                sub["ano"] = pd.to_numeric(se_str.str[:4], errors="coerce").fillna(2023).astype(int)
+                sub["periodo"] = pd.to_numeric(se_str.str[4:6], errors="coerce").fillna(1).astype(int)
+                gran = "se"
+            else:
+                sub["ano"] = 2023
+                sub["periodo"] = 1
+                gran = "se"
+
+            grp = sub.groupby(["mun6", "ano", "periodo"]).size().reset_index(name="qtd")
+            recs = []
+            for _, row in grp.iterrows():
+                c7 = c6_to_c7[row["mun6"]]
+                pop = pop_by_c7.get(c7)
+                qtd = int(row["qtd"])
+                taxa = (qtd / pop * 100_000.0) if (pop and pop > 0) else None
+                recs.append((c7, "dengue_sinan", gran, int(row["ano"]), int(row["periodo"]), qtd, pop, taxa, run_id))
+            total_upserted += _upsert_series(conn, recs)
+
     return total_upserted
 
 
@@ -222,7 +256,7 @@ def run_warehouse_etl(
     with psycopg.connect(db_url) as conn:
         mun_count = load_municipios_and_sidra(conn, raw_dir)
         st_count = load_inmet_stations(conn, raw_dir)
-        series_count = load_sim_and_sih_series(conn, raw_dir)
+        series_count = load_sim_sih_and_sinan(conn, raw_dir)
         conn.commit()
 
     return {
