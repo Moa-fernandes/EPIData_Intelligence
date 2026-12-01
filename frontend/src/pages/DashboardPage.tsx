@@ -21,7 +21,7 @@ export function DashboardPage() {
   const [showRefModal, setShowRefModal] = useState<boolean>(false);
 
   useEffect(() => {
-    fetchSummary()
+    fetchSummary(selectedMunicipio)
       .then((data) => {
         setSummary(data);
         setError(null);
@@ -29,7 +29,7 @@ export function DashboardPage() {
       .catch((err: Error) => {
         setError(`API offline ou inacessível (${err.message})`);
       });
-  }, []);
+  }, [selectedMunicipio]);
 
   const filteredMunicipios = useMemo(() => {
     if (!summary?.municipios) return [];
@@ -141,7 +141,7 @@ export function DashboardPage() {
             </div>
           </div>
 
-          <HeatmapMatrix municipioNome={activeMunObj.nome} selectedEixo={selectedEixo} />
+          <HeatmapMatrix municipioNome={activeMunObj.nome} selectedEixo={selectedEixo} series={summary?.series || []} />
 
           {showRefModal && (
             <div style={{ marginTop: 16 }}>

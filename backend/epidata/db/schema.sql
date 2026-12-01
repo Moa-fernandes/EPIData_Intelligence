@@ -31,3 +31,32 @@ CREATE TABLE IF NOT EXISTS populacao_sidra (
     extracted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (codigo_ibge_7, ano, fonte_tabela)
 );
+
+CREATE TABLE IF NOT EXISTS estacoes_inmet_rj (
+    codigo_estacao VARCHAR(16) PRIMARY KEY,
+    nome VARCHAR(120) NOT NULL,
+    situacao VARCHAR(32),
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
+    altitude DOUBLE PRECISION,
+    codigo_ibge_7 CHAR(7) REFERENCES municipios_rj(codigo_ibge_7),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS series_epidemiologicas (
+    id BIGSERIAL PRIMARY KEY,
+    codigo_ibge_7 CHAR(7) NOT NULL REFERENCES municipios_rj(codigo_ibge_7),
+    eixo VARCHAR(32) NOT NULL,          -- 'dengue_sinan', 'sih_a08', 'sih_a09', 'sim_a08', 'sim_a09', 'sim_dengue'
+    granularidade VARCHAR(16) NOT NULL, -- 'se' (semana epidemiológica) ou 'mes'
+    ano INTEGER NOT NULL,
+    periodo_num INTEGER NOT NULL,       -- número da SE (1..53) ou mês (1..12)
+    casos_brutos INTEGER NOT NULL,
+    populacao_ref BIGINT,
+    taxa_100k DOUBLE PRECISION,
+    run_id INTEGER REFERENCES ingestion_runs(run_id),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (codigo_ibge_7, eixo, granularidade, ano, periodo_num)
+);
+
+CREATE INDEX IF NOT EXISTS idx_series_epi_mun_eixo
+    ON series_epidemiologicas (codigo_ibge_7, eixo, ano, periodo_num);

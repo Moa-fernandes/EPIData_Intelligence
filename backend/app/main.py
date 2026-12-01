@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-import json
-from pathlib import Path
-from fastapi import FastAPI
+import psycopg
+from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
+from epidata.ingest.inmet_connector import DEFAULT_DB_URL
 
 app = FastAPI(
     title="EPIData Intelligence API",
-    version="0.1.0-mvp",
+    version="0.2.0-mvp",
     description="API de apoio à vigilância epidemiológica e pesquisa (Dengue e Gastroenterite - RJ).",
 )
 
@@ -19,17 +19,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-RAW_DIR = Path(__file__).resolve().parents[2] / "data" / "raw"
-
-
-def _latest_raw(prefix: str) -> list[dict] | None:
-    if not RAW_DIR.exists():
-        return None
-    matches = sorted(RAW_DIR.glob(f"{prefix}_*.json"))
-    if not matches:
-        return None
-    return json.loads(matches[-1].read_text(encoding="utf-8"))
-
 
 @app.get("/health")
 def health_check() -> dict[str, str]:
@@ -37,24 +26,58 @@ def health_check() -> dict[str, str]:
 
 
 @app.get("/api/v1/summary")
-def get_summary() -> dict:
-    mun_data = _latest_raw("ibge_municipios_rj") or []
-    sidra_data = _latest_raw("ibge_sidra_pop_rj") or []
-    sidra_rows = sidra_data[1:] if len(sidra_data) > 1 else []
+def get_summary(municipio: str = Query(default="3304557")) -> dict:
+    with psycopg.connect(DEFAULT_DB_URL) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT m.codigo_ibge_7, m.codigo_ibge_6, m.nome, COALESCE(p.populacao, 0), COALESCE(p.ano, '2026')
+                FROM municipios_rj m
+                LEFT JOIN LATERAL (
+                    SELECT populacao, ano
+                    FROM populacao_sidra ps
+                    WHERE ps.codigo_ibge_7 = m.codigo_ibge_7
+                    ORDER BY ps.ano DESC
+                    LIMIT 1
+                ) p ON TRUE
+                ORDER BY m.nome
+                """
+            )
+            mun_rows = cur.fetchall()
 
-    total_pop = 0
-    for row in sidra_rows:
-        val = row.get("V", "")
-        if str(val).isdigit():
-            total_pop += int(val)
+            cur.execute(
+                """
+                SELECT eixo, granularidade, ano, periodo_num, casos_brutos, taxa_100k
+                FROM series_epidemiologicas
+                WHERE codigo_ibge_7 = %s
+                ORDER BY eixo, ano, periodo_num
+                """,
+                (municipio,),
+            )
+            series_rows = cur.fetchall()
 
     municipios = [
         {
-            "codigo_ibge_7": str(m.get("id")),
-            "codigo_ibge_6": str(m.get("id"))[:6],
-            "nome": m.get("nome"),
+            "codigo_ibge_7": r[0],
+            "codigo_ibge_6": r[1],
+            "nome": r[2],
+            "populacao": int(r[3]),
         }
-        for m in mun_data
+        for r in mun_rows
+    ]
+    total_pop = sum(m["populacao"] for m in municipios)
+    periodo_sidra = mun_rows[0][4] if mun_rows else "2026"
+
+    series = [
+        {
+            "eixo": s[0],
+            "granularidade": s[1],
+            "ano": s[2],
+            "periodo_num": s[3],
+            "casos_brutos": s[4],
+            "taxa_100k": round(float(s[5]), 2) if s[5] is not None else None,
+        }
+        for s in series_rows
     ]
 
     return {
@@ -62,8 +85,10 @@ def get_summary() -> dict:
         "uf": "RJ",
         "total_municipios": len(municipios),
         "populacao_total_sidra": total_pop,
-        "periodo_sidra": sidra_rows[0].get("D3N") if sidra_rows else "N/A",
+        "periodo_sidra": periodo_sidra,
+        "selected_municipio": municipio,
         "municipios": municipios,
+        "series": series,
         "limitations": [
             "Ferramenta de apoio à pesquisa e vigilância; não emite alerta oficial de surto.",
             "Gastroenterite viral no MVP é observada via proxies SIH/SIM (CID-10 A08 e A09 separados).",
