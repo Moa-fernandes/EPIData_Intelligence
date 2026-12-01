@@ -1,32 +1,43 @@
 project: EPIData Intelligence
 territory_uf: RJ
-status_note: "Itens marcados como pendente_verificacao devem ser validados no Passo 3."
+status_note: "Inventário inicial do Passo 3 atualizado em 2026-12-01."
 
 sources:
+  ibge_localidades_rj:
+    name: "IBGE Localidades (Municípios RJ)"
+    endpoint: "https://servicodados.ibge.gov.br/api/v1/localidades/estados/33/municipios"
+    granularity: "municipal"
+    records_count: 92
+    status: "verificado"
+  ibge_sidra_populacao:
+    name: "IBGE SIDRA Tabela 6579 (Estimativas Populacionais)"
+    endpoint: "https://apisidra.ibge.gov.br/values/t/6579/n6/in%20n3%2033/v/9324/p/last%201"
+    granularity: "municipal_year"
+    records_count: 92
+    latest_period_observed: "2026"
+    status: "verificado"
+  inmet_estacoes:
+    name: "INMET Estações Meteorológicas RJ"
+    endpoint: "https://apitempo.inmet.gov.br/estacoes/T"
+    granularity: "station"
+    stations_rj_count: 25
+    status: "verificado"
+  opendatasus_ckan:
+    name: "OpenDataSUS API CKAN"
+    endpoint: "https://opendatasus.saude.gov.br/api/3/action/package_search?q=dengue"
+    status: "sem_resposta_json_direta"
   sinan_dengue:
     name: "SINAN Dengue"
     cid10: ["A90", "A91"]
     granularity: "municipal_epi_week"
-    status: "pendente_verificacao"
+    status: "em_verificacao_datasus"
   sim_mortalidade:
     name: "SIM Mortalidade"
     cid10: ["A08", "A09", "A90", "A91"]
     granularity: "municipal_month"
-    status: "pendente_verificacao"
+    status: "em_verificacao_datasus"
   sih_internacoes:
     name: "SIH/SUS Internações (proxies gastroenterite)"
     cid10: ["A08", "A09"]
     granularity: "municipal_month"
-    status: "pendente_verificacao"
-  ibge_sidra:
-    name: "IBGE SIDRA (População e Censo)"
-    granularity: "municipal_year"
-    status: "pendente_verificacao"
-  ibge_malhas:
-    name: "IBGE Malhas Territoriais RJ"
-    granularity: "municipal"
-    status: "pendente_verificacao"
-  inmet_bdmep:
-    name: "INMET BDMEP (Estações RJ)"
-    granularity: "station_daily"
-    status: "pendente_verificacao"
+    status: "em_verificacao_datasus"
