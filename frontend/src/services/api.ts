@@ -10,6 +10,8 @@ export interface SeriesPoint {
   granularidade: string;
   ano: number;
   periodo_num: number;
+  periodo_rotulo?: string;
+  data_referencia?: string;
   casos_brutos: number;
   taxa_100k: number | null;
 }
