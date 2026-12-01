@@ -1,12 +1,16 @@
 import type { SeriesPoint } from "../services/api";
+import type { InspectedCellData } from "./InspectorPanel";
 
 interface HeatmapMatrixProps {
   municipioNome: string;
+  populacao?: number;
   selectedEixo: string;
   janela: string;
   anoFiltro: string;
   metricMode: "casos" | "taxa" | "bayes";
   series: SeriesPoint[];
+  selectedCellKey: string | null;
+  onSelectCell: (cell: InspectedCellData) => void;
 }
 
 interface RowConfig {
@@ -71,11 +75,15 @@ interface GranularityBlockProps {
   subtitle: string;
   rows: RowConfig[];
   cols: { code: string; sortKey: number; refDate: string }[];
+  municipioNome: string;
+  populacao?: number;
   selectedEixo: string;
   metricMode: "casos" | "taxa" | "bayes";
-  priorRate: number;
+  selectedCellKey: string | null;
+  onSelectCell: (cell: InspectedCellData) => void;
   casosMap: Map<string, number>;
   taxaMap: Map<string, number>;
+  bayesMap: Map<string, number>;
   refMap: Map<string, string>;
 }
 
@@ -84,11 +92,15 @@ function GranularityBlock({
   subtitle,
   rows,
   cols,
+  municipioNome,
+  populacao,
   selectedEixo,
   metricMode,
-  priorRate,
+  selectedCellKey,
+  onSelectCell,
   casosMap,
   taxaMap,
+  bayesMap,
   refMap,
 }: GranularityBlockProps) {
   const orderedRows = [...rows].sort((a, b) => {
@@ -130,34 +142,51 @@ function GranularityBlock({
                   <span>{row.label}</span>
                   <span className="matrix-row-badge">{row.badge}</span>
                 </div>
-                {activeCols.map((c) => {
+                {activeCols.map((c, colIdx) => {
                   const cellKey = `${row.key}|${c.code}`;
-                  const qtd = casosMap.get(cellKey);
-                  const taxa = taxaMap.get(cellKey);
-                  const bayes =
-                    taxa !== undefined
-                      ? (100_000 / (100_000 + 100_000)) * priorRate + (100_000 / (100_000 + 100_000)) * taxa
-                      : undefined;
+                  const qtd = casosMap.get(cellKey) ?? 0;
+                  const taxa = taxaMap.get(cellKey) ?? null;
+                  const bayes = bayesMap.get(cellKey) ?? null;
+                  const dataRef = refMap.get(cellKey) || c.refDate;
 
-                  const cell =
+                  const prevCol = colIdx > 0 ? activeCols[colIdx - 1] : null;
+                  const prevQtd = prevCol ? casosMap.get(`${row.key}|${prevCol.code}`) ?? 0 : null;
+                  const deltaCasos = prevQtd !== null ? qtd - prevQtd : null;
+
+                  const displayVal =
                     metricMode === "casos"
                       ? formatCasosCell(qtd, isFocused)
                       : metricMode === "bayes"
-                      ? formatRateCell(bayes)
-                      : formatRateCell(taxa);
+                      ? formatRateCell(bayes ?? undefined)
+                      : formatRateCell(taxa ?? undefined);
 
-                  const dataRef = refMap.get(cellKey) || c.refDate;
+                  const isSelected = selectedCellKey === cellKey;
 
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={`${row.key}-${c.code}`}
-                      className={cell.cls}
-                      title={`${row.label} • ${c.code} (${dataRef}): ${qtd ?? 0} casos${
-                        taxa !== undefined ? ` • Taxa: ${taxa.toFixed(2)}/100k` : ""
-                      }${bayes !== undefined ? ` • Bayes: ${bayes.toFixed(2)}/100k` : ""}`}
+                      className={`${displayVal.cls} matrix-cell-btn ${isSelected ? "is-selected" : ""}`}
+                      title={`Clique para inspecionar ${row.label} • ${c.code}`}
+                      onClick={() =>
+                        onSelectCell({
+                          kind: "cell",
+                          eixoKey: row.key,
+                          label: row.label,
+                          granularidade: row.gran,
+                          periodoCode: c.code,
+                          dataRef,
+                          casos: qtd,
+                          taxaBruta: taxa,
+                          taxaBayes: bayes,
+                          deltaCasos,
+                          municipioNome,
+                          populacao,
+                        })
+                      }
                     >
-                      {cell.text}
-                    </div>
+                      {displayVal.text}
+                    </button>
                   );
                 })}
               </div>
@@ -171,23 +200,21 @@ function GranularityBlock({
 
 export function HeatmapMatrix({
   municipioNome,
+  populacao,
   selectedEixo,
   janela,
   anoFiltro,
   metricMode,
   series,
+  selectedCellKey,
+  onSelectCell,
 }: HeatmapMatrixProps) {
   const limit = visibleColsCount(janela);
   const filteredSeries = series.filter((pt) => anoFiltro === "all" || String(pt.ano) === anoFiltro);
 
-  const ratesPool = filteredSeries
-    .map((pt) => pt.taxa_100k)
-    .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
-  const priorRate =
-    ratesPool.length > 0 ? ratesPool.reduce((acc, v) => acc + v, 0) / ratesPool.length : 15.0;
-
   const casosMap = new Map<string, number>();
   const taxaMap = new Map<string, number>();
+  const bayesMap = new Map<string, number>();
   const refMap = new Map<string, string>();
   const seColsMap = new Map<number, { code: string; sortKey: number; refDate: string }>();
   const mesColsMap = new Map<number, { code: string; sortKey: number; refDate: string }>();
@@ -198,15 +225,11 @@ export function HeatmapMatrix({
     casosMap.set(cellKey, (casosMap.get(cellKey) || 0) + pt.casos_brutos);
     refMap.set(cellKey, info.refDate);
 
-    const rawRate =
-      metricMode === "bayes" && pt.taxa_bayesiana_100k !== null && pt.taxa_bayesiana_100k !== undefined
-        ? pt.taxa_bayesiana_100k
-        : pt.taxa_100k !== null && pt.taxa_100k !== undefined
-        ? pt.taxa_100k
-        : undefined;
-
-    if (rawRate !== undefined) {
-      taxaMap.set(cellKey, (taxaMap.get(cellKey) || 0) + rawRate);
+    if (pt.taxa_100k !== null && pt.taxa_100k !== undefined) {
+      taxaMap.set(cellKey, (taxaMap.get(cellKey) || 0) + pt.taxa_100k);
+    }
+    if (pt.taxa_bayesiana_100k !== null && pt.taxa_bayesiana_100k !== undefined) {
+      bayesMap.set(cellKey, (bayesMap.get(cellKey) || 0) + pt.taxa_bayesiana_100k);
     }
 
     if (pt.granularidade === "se") {
@@ -230,8 +253,8 @@ export function HeatmapMatrix({
         <div>
           <h2>Séries Temporais Alinhadas — {municipioNome}</h2>
           <p className="section-desc">
-            Granularidades separadas cronologicamente por <strong>Ano/SE</strong> (semanas epidemiológicas) e{" "}
-            <strong>Ano/Mês</strong> (competência/ocorrência mensal) para evitar confusão entre escalas.
+            Granularidades separadas cronologicamente por <strong>Ano/SE</strong> e <strong>Ano/Mês</strong>. Clique em
+            qualquer célula para abrir o detalhamento descritivo e estatístico.
           </p>
         </div>
 
@@ -256,14 +279,20 @@ export function HeatmapMatrix({
 
       <GranularityBlock
         title="Série Semanal (Ano/SE)"
-        subtitle={`Últimas ${seCols.length || limit} semanas epidemiológicas ordenadas cronologicamente (${anoFiltro === "all" ? "2023–2026" : anoFiltro}).`}
+        subtitle={`Últimas ${seCols.length || limit} semanas epidemiológicas ordenadas cronologicamente (${
+          anoFiltro === "all" ? "2023–2026" : anoFiltro
+        }).`}
         rows={SEMANAIS_ROWS}
         cols={seCols}
+        municipioNome={municipioNome}
+        populacao={populacao}
         selectedEixo={selectedEixo}
         metricMode={metricMode}
-        priorRate={priorRate}
+        selectedCellKey={selectedCellKey}
+        onSelectCell={onSelectCell}
         casosMap={casosMap}
         taxaMap={taxaMap}
+        bayesMap={bayesMap}
         refMap={refMap}
       />
 
@@ -272,11 +301,15 @@ export function HeatmapMatrix({
         subtitle={`Últimos ${mesCols.length || limit} meses de competência/ocorrência ordenados cronologicamente (SIH e SIM).`}
         rows={MENSAIS_ROWS}
         cols={mesCols}
+        municipioNome={municipioNome}
+        populacao={populacao}
         selectedEixo={selectedEixo}
         metricMode={metricMode}
-        priorRate={priorRate}
+        selectedCellKey={selectedCellKey}
+        onSelectCell={onSelectCell}
         casosMap={casosMap}
         taxaMap={taxaMap}
+        bayesMap={bayesMap}
         refMap={refMap}
       />
     </div>
