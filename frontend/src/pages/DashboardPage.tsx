@@ -51,10 +51,14 @@ export function DashboardPage() {
     );
   }, [summary, selectedMunicipio]);
 
+  const activeEixoObj = useMemo(() => {
+    return EIXOS.find((e) => e.id === selectedEixo) || EIXOS[0];
+  }, [selectedEixo]);
+
   return (
     <div>
       <TopBar
-        municipios={summary?.municipios || []}
+        municipios={filteredMunicipios.length > 0 ? filteredMunicipios : summary?.municipios || []}
         selectedMunicipio={selectedMunicipio}
         onSelectMunicipio={setSelectedMunicipio}
         janela={janela}
@@ -128,7 +132,7 @@ export function DashboardPage() {
             <div className="kpi-card">
               <div className="kpi-label">População SIDRA ({summary?.periodo_sidra ?? "2026"})</div>
               <div className="kpi-value">
-                {(summary?.populacao_total_sidra ?? 0).toLocaleString("pt-BR")}
+                {(activeMunObj.populacao ?? summary?.populacao_total_sidra ?? 0).toLocaleString("pt-BR")}
               </div>
             </div>
             <div className="kpi-card">
@@ -136,12 +140,17 @@ export function DashboardPage() {
               <div className="kpi-value">{janela}</div>
             </div>
             <div className="kpi-card">
-              <div className="kpi-label">Supressão células pequenas</div>
-              <div className="kpi-value">&lt; 5 casos</div>
+              <div className="kpi-label">Eixo ativo</div>
+              <div className="kpi-value" style={{ fontSize: "1.05rem" }}>{activeEixoObj.label}</div>
             </div>
           </div>
 
-          <HeatmapMatrix municipioNome={activeMunObj.nome} selectedEixo={selectedEixo} series={summary?.series || []} />
+          <HeatmapMatrix
+            municipioNome={activeMunObj.nome}
+            selectedEixo={selectedEixo}
+            janela={janela}
+            series={summary?.series || []}
+          />
 
           {showRefModal && (
             <div style={{ marginTop: 16 }}>
@@ -159,7 +168,7 @@ export function DashboardPage() {
             <ul>
               {(
                 summary?.limitations || [
-                  "Apoio à pesquisa e vigilância; não realiza diagnóstico nem alerta oficial.",
+                  "Apoio à pesquisa e vigilância; não realiza diagnóstico nem emite alerta oficial.",
                   "Proxies A08 e A09 analisados separadamente; A08+A09 apenas indicador amplo.",
                 ]
               ).map((lim) => (
