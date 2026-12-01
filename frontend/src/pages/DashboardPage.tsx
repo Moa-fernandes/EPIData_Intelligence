@@ -5,10 +5,30 @@ import { HeroBanner } from "../components/HeroBanner";
 import { HeatmapMatrix } from "../components/HeatmapMatrix";
 
 const EIXOS = [
-  { id: "dengue_se", label: "Dengue (SE)", count: "CID A90/A91" },
-  { id: "a08_proxy", label: "Gastroenterite A08", count: "Proxy Viral" },
-  { id: "a09_proxy", label: "Diarreia/GE A09", count: "Proxy Amplo" },
-  { id: "clima_lag", label: "Clima Defasado", count: "0–8 Semanas" },
+  {
+    id: "dengue_se",
+    label: "Dengue (SINAN)",
+    detail: "Série Semanal",
+    description: "Notificações confirmadas/suspeitas por Semana Epidemiológica.",
+  },
+  {
+    id: "a08_proxy",
+    label: "Gastroenterite CID A08",
+    detail: "Proxy Viral",
+    description: "Infecções intestinais virais especificadas (SIH/SIM).",
+  },
+  {
+    id: "a09_proxy",
+    label: "Diarreia / GE CID A09",
+    detail: "Proxy Amplo",
+    description: "Diarreia e gastroenterite de origem infecciosa presumível.",
+  },
+  {
+    id: "clima_lag",
+    label: "Clima Defasado (INMET)",
+    detail: "0–8 Semanas",
+    description: "Correlação defasada de chuva e temperatura sobre os casos.",
+  },
 ];
 
 export function DashboardPage() {
@@ -16,19 +36,32 @@ export function DashboardPage() {
   const [selectedMunicipio, setSelectedMunicipio] = useState<string>("3304557");
   const [selectedEixo, setSelectedEixo] = useState<string>("dengue_se");
   const [janela, setJanela] = useState<string>("28d");
+  const [anoFiltro, setAnoFiltro] = useState<string>("all");
+  const [metricMode, setMetricMode] = useState<"casos" | "taxa">("casos");
   const [search, setSearch] = useState<string>("");
+  const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [showRefModal, setShowRefModal] = useState<boolean>(false);
 
   useEffect(() => {
+    let active = true;
+    setLoading(true);
     fetchSummary(selectedMunicipio)
       .then((data) => {
+        if (!active) return;
         setSummary(data);
         setError(null);
       })
       .catch((err: Error) => {
+        if (!active) return;
         setError(`API offline ou inacessível (${err.message})`);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
+
+    return () => {
+      active = false;
+    };
   }, [selectedMunicipio]);
 
   const filteredMunicipios = useMemo(() => {
@@ -60,14 +93,34 @@ export function DashboardPage() {
     return arr.length > 0 ? arr[arr.length - 1] : null;
   }, [summary]);
 
+  const peakLag = useMemo(() => {
+    const lags = summary?.lag_correlations || [];
+    let bestLag: number | null = null;
+    let bestScore = -1;
+    for (const item of lags) {
+      const cPrec = item.corr_precipitacao !== null ? Math.abs(item.corr_precipitacao) : 0;
+      const cTemp = item.corr_temperatura !== null ? Math.abs(item.corr_temperatura) : 0;
+      const score = Math.max(cPrec, cTemp);
+      if (score > bestScore && score > 0) {
+        bestScore = score;
+        bestLag = item.lag_semanas;
+      }
+    }
+    return bestLag;
+  }, [summary]);
+
   return (
-    <div>
+    <div className="app-shell">
       <TopBar
         municipios={filteredMunicipios.length > 0 ? filteredMunicipios : summary?.municipios || []}
         selectedMunicipio={selectedMunicipio}
         onSelectMunicipio={setSelectedMunicipio}
         janela={janela}
         onSelectJanela={setJanela}
+        anoFiltro={anoFiltro}
+        onSelectAno={setAnoFiltro}
+        metricMode={metricMode}
+        onSelectMetricMode={setMetricMode}
         search={search}
         onSearchChange={setSearch}
       />
@@ -75,90 +128,122 @@ export function DashboardPage() {
       <HeroBanner municipio={activeMunObj} />
 
       {error && (
-        <div style={{ margin: "0 20px 14px", color: "#fbbf24", fontSize: "0.9rem" }}>
-          {error} — Verifique se o FastAPI está rodando na porta 8000.
+        <div className="status-banner status-warn" role="alert">
+          <span>{error} — Verifique se o FastAPI está rodando na porta 8000.</span>
+        </div>
+      )}
+
+      {!error && loading && (
+        <div className="status-banner status-sync">
+          <span>Atualizando séries epidemiológicas, população SIDRA e clima INMET para {activeMunObj.nome}...</span>
         </div>
       )}
 
       <main className="grid-main">
         <aside className="panel">
-          <h3>Eixos & Indicadores</h3>
+          <div className="section-header">
+            <div>
+              <h3>Eixos Analíticos</h3>
+              <p className="section-desc">Escolha o indicador para destacar na análise</p>
+            </div>
+          </div>
+
           {EIXOS.map((item) => (
             <button
               key={item.id}
               type="button"
               className={`axis-btn ${selectedEixo === item.id ? "active" : ""}`}
               onClick={() => setSelectedEixo(item.id)}
+              title={item.description}
             >
-              <span>{item.label}</span>
-              <span style={{ opacity: 0.75, fontSize: "0.78rem" }}>{item.count}</span>
+              <div>
+                <div className="axis-title">{item.label}</div>
+                <div className="axis-sub">{item.description}</div>
+              </div>
+              <span className="axis-tag">{item.detail}</span>
             </button>
           ))}
 
-          <div style={{ marginTop: 14 }}>
-            <h3>Municípios ({filteredMunicipios.length})</h3>
+          <div style={{ marginTop: 18 }}>
+            <div className="section-header">
+              <div>
+                <h3>Municípios do RJ ({filteredMunicipios.length})</h3>
+                <p className="section-desc">Clique para trocar o município em foco</p>
+              </div>
+            </div>
             <div className="mun-scroll">
-              {filteredMunicipios.slice(0, 30).map((m) => (
-                <div
-                  key={m.codigo_ibge_7}
-                  onClick={() => setSelectedMunicipio(m.codigo_ibge_7)}
-                  className={`mun-row ${m.codigo_ibge_7 === selectedMunicipio ? "selected" : ""}`}
-                >
-                  <span>{m.nome}</span>
-                  <span style={{ color: "#64748b", fontSize: "0.75rem" }}>{m.codigo_ibge_7}</span>
+              {filteredMunicipios.length === 0 ? (
+                <div style={{ padding: 14, color: "#94a3b8", textAlign: "center" }}>
+                  Nenhum município encontrado para "{search}".
                 </div>
-              ))}
+              ) : (
+                filteredMunicipios.map((m) => (
+                  <div
+                    key={m.codigo_ibge_7}
+                    onClick={() => setSelectedMunicipio(m.codigo_ibge_7)}
+                    className={`mun-row ${m.codigo_ibge_7 === selectedMunicipio ? "selected" : ""}`}
+                  >
+                    <span>{m.nome}</span>
+                    <span className="mun-code">{m.codigo_ibge_7}</span>
+                  </div>
+                ))
+              )}
             </div>
           </div>
 
-          <div className="export-actions">
-            <a
-              className="btn-export"
-              href={getExportUrl(selectedMunicipio, "csv")}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Exportar CSV (&lt;5 suprimido)
-            </a>
-            <a
-              className="btn-export"
-              href={getExportUrl(selectedMunicipio, "json")}
-              target="_blank"
-              rel="noreferrer"
-            >
-              JSON
-            </a>
+          <div style={{ marginTop: 16 }}>
+            <div className="section-header">
+              <div>
+                <h3>Exportação de Dados</h3>
+                <p className="section-desc">Contagens &lt; 5 suprimidas por privacidade</p>
+              </div>
+            </div>
+            <div className="export-actions">
+              <a
+                className="btn-export"
+                href={getExportUrl(selectedMunicipio, "csv")}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Baixar CSV (&lt;5 oculto)
+              </a>
+              <a
+                className="btn-export"
+                href={getExportUrl(selectedMunicipio, "json")}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Baixar JSON
+              </a>
+            </div>
           </div>
-
-          <button
-            type="button"
-            className="axis-btn"
-            style={{ marginTop: 12, justifyContent: "center", borderColor: "rgba(34, 211, 238, 0.35)" }}
-            onClick={() => setShowRefModal((v) => !v)}
-          >
-            {showRefModal ? "Ocultar Referência UX" : "Ver Referência Visual (Detecta)"}
-          </button>
         </aside>
 
         <section className="panel">
           <div className="kpi-row">
             <div className="kpi-card">
-              <div className="kpi-label">Municípios monitorados (RJ)</div>
-              <div className="kpi-value">{summary?.total_municipios ?? 92}</div>
+              <div className="kpi-label">Cobertura Estadual</div>
+              <div className="kpi-value">{summary?.total_municipios ?? 92} municípios</div>
+              <div className="kpi-sub">Malha oficial IBGE • Estado do RJ</div>
             </div>
             <div className="kpi-card">
-              <div className="kpi-label">População SIDRA ({summary?.periodo_sidra ?? "2026"})</div>
+              <div className="kpi-label">População de Referência</div>
               <div className="kpi-value">
                 {(activeMunObj.populacao ?? summary?.populacao_total_sidra ?? 0).toLocaleString("pt-BR")}
               </div>
+              <div className="kpi-sub">IBGE SIDRA ({summary?.periodo_sidra ?? "2026"})</div>
             </div>
             <div className="kpi-card">
-              <div className="kpi-label">Janela selecionada</div>
-              <div className="kpi-value">{janela}</div>
+              <div className="kpi-label">Recorte Temporal</div>
+              <div className="kpi-value" style={{ fontSize: "1.08rem" }}>
+                {anoFiltro === "all" ? "2023–2024" : anoFiltro} • {janela}
+              </div>
+              <div className="kpi-sub">Visualização em {metricMode === "casos" ? "casos" : "taxa /100k"}</div>
             </div>
             <div className="kpi-card">
-              <div className="kpi-label">Eixo ativo</div>
+              <div className="kpi-label">Eixo em Destaque</div>
               <div className="kpi-value" style={{ fontSize: "1.05rem" }}>{activeEixoObj.label}</div>
+              <div className="kpi-sub">{activeEixoObj.detail}</div>
             </div>
           </div>
 
@@ -166,60 +251,74 @@ export function DashboardPage() {
             municipioNome={activeMunObj.nome}
             selectedEixo={selectedEixo}
             janela={janela}
+            anoFiltro={anoFiltro}
+            metricMode={metricMode}
             series={summary?.series || []}
           />
 
-          <div style={{ marginTop: 18 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-              <h3 style={{ margin: 0 }}>
-                Defasagem Climática (0–8 Semanas) — {activeMunObj.nome}
-              </h3>
+          <div style={{ marginTop: 22 }}>
+            <div className="section-header">
+              <div>
+                <h3>Defasagem Climática (0 a 8 Semanas) — {activeMunObj.nome}</h3>
+                <p className="section-desc">
+                  Correlação de Pearson (r) entre chuva/temperatura em semanas anteriores (lag 0–8 SE) e casos semanais.
+                  O card destacado indica a defasagem de maior magnitude absoluta |r|.
+                </p>
+              </div>
               {latestClima && (
                 <span className="badge">
-                  Estação {latestClima.codigo_estacao} ({latestClima.distancia_km ?? "?"} km) • Temp {latestClima.temp_media_c ?? "—"}°C • Chuva {latestClima.precipitacao_mm ?? "—"} mm
+                  Estação INMET {latestClima.codigo_estacao} ({latestClima.distancia_km ?? "?"} km) • Temp{" "}
+                  {latestClima.temp_media_c ?? "—"}°C • Chuva {latestClima.precipitacao_mm ?? "—"} mm
                 </span>
               )}
             </div>
 
             <div className="lag-grid">
-              {(summary?.lag_correlations || []).map((item) => (
-                <div
-                  key={item.lag_semanas}
-                  className="lag-card"
-                  style={{
-                    borderColor: selectedEixo === "clima_lag" ? "rgba(34, 211, 238, 0.45)" : undefined,
-                  }}
-                >
-                  <div style={{ fontWeight: 700, color: "#e0f2fe" }}>Lag {item.lag_semanas} SE</div>
-                  <div style={{ color: "#94a3b8", marginTop: 2 }}>
-                    Chuva r: <strong style={{ color: "#f1f5f9" }}>{item.corr_precipitacao ?? "—"}</strong>
+              {(summary?.lag_correlations || []).map((item) => {
+                const maxMag = Math.max(
+                  item.corr_precipitacao !== null ? Math.abs(item.corr_precipitacao) : 0,
+                  item.corr_temperatura !== null ? Math.abs(item.corr_temperatura) : 0
+                );
+                const barPct = Math.min(100, Math.round(maxMag * 100));
+                const isPeak = peakLag === item.lag_semanas;
+
+                return (
+                  <div
+                    key={item.lag_semanas}
+                    className={`lag-card ${isPeak || selectedEixo === "clima_lag" ? "peak" : ""}`}
+                    title={`Defasagem de ${item.lag_semanas} semana(s) epidemiológica • ${item.n_observacoes} observações pareadas`}
+                  >
+                    <div className="lag-top">
+                      <span className="lag-title">
+                        {item.lag_semanas === 0 ? "Mesma SE (0)" : `-${item.lag_semanas} SE`}
+                      </span>
+                      {isPeak && <span className="lag-peak-pill">Maior |r|</span>}
+                    </div>
+                    <div className="lag-metric">
+                      <span>Chuva (r)</span>
+                      <strong>{item.corr_precipitacao ?? "—"}</strong>
+                    </div>
+                    <div className="lag-metric">
+                      <span>Temp (r)</span>
+                      <strong>{item.corr_temperatura ?? "—"}</strong>
+                    </div>
+                    <div className="lag-bar-track">
+                      <div className="lag-bar-fill" style={{ width: `${barPct}%` }} />
+                    </div>
                   </div>
-                  <div style={{ color: "#94a3b8" }}>
-                    Temp r: <strong style={{ color: "#f1f5f9" }}>{item.corr_temperatura ?? "—"}</strong>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
-          {showRefModal && (
-            <div style={{ marginTop: 16 }}>
-              <h3>Referência de Layout Analítico (`docs/layoutPhoto.jpg`)</h3>
-              <img
-                src="/layoutPhoto.jpg"
-                alt="Referência visual de painel epidemiológico"
-                style={{ width: "100%", borderRadius: 8, border: "1px solid rgba(56, 189, 248, 0.2)" }}
-              />
-            </div>
-          )}
-
           <div className="limitations-box">
-            <strong>Limitações e governança (MVP):</strong>
+            <strong>Limitações metodológicas e governança analítica:</strong>
             <ul>
               {(
                 summary?.limitations || [
-                  "Apoio à pesquisa e vigilância; não realiza diagnóstico nem emite alerta oficial.",
-                  "Proxies A08 e A09 analisados separadamente; A08+A09 apenas indicador amplo.",
+                  "Ferramenta de apoio à pesquisa e vigilância; não emite alerta oficial de surto nem realiza diagnóstico.",
+                  "Proxies de gastroentD-10 A08 e A09) são mantidos separados por especificidade etiológica.",
+                  "Registros inferiores a 5 casos são suprimidos (<5) nas exportações para resguardar privacidade.",
                 ]
               ).map((lim) => (
                 <li key={lim}>{lim}</li>
@@ -228,6 +327,13 @@ export function DashboardPage() {
           </div>
         </section>
       </main>
+
+      <footer className="site-footer">
+        <div>
+          <strong>EPIData Intelligence</strong> • Vigilância Epidemiológica e Análica (Estado do RJ)
+        </div>
+        <div>© {new Date().getFullYear()} Moacir Fernandes. Todos os direitos reservados.</div>
+      </footer>
     </div>
   );
 }

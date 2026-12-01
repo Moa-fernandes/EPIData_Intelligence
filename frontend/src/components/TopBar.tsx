@@ -6,6 +6,10 @@ interface TopBarProps {
   onSelectMunicipio: (code: string) => void;
   janela: string;
   onSelectJanela: (val: string) => void;
+  anoFiltro: string;
+  onSelectAno: (val: string) => void;
+  metricMode: "casos" | "taxa";
+  onSelectMetricMode: (mode: "casos" | "taxa") => void;
   search: string;
   onSearchChange: (val: string) => void;
 }
@@ -16,14 +20,19 @@ export function TopBar({
   onSelectMunicipio,
   janela,
   onSelectJanela,
+  anoFiltro,
+  onSelectAno,
+  metricMode,
+  onSelectMetricMode,
   search,
   onSearchChange,
 }: TopBarProps) {
   return (
     <header className="topbar">
       <div className="brand-pill">
+        <span className="brand-dot" aria-hidden="true" />
         <span>EPIData Intelligence</span>
-        <span className="badge">MVP • RJ</span>
+        <span className="badge">Vigilância RJ • 92 Municípios</span>
       </div>
 
       <div className="filters-bar">
@@ -40,18 +49,46 @@ export function TopBar({
         </select>
 
         <select
-          aria-label="Janela temporal"
+          aria-label="Selecionar ano de referência"
+          value={anoFiltro}
+          onChange={(e) => onSelectAno(e.target.value)}
+        >
+          <option value="all">Todos os anos (2023–2024)</option>
+          <option value="2024">Ano 2024</option>
+          <option value="2023">Ano 2023</option>
+        </select>
+
+        <select
+          aria-label="Janela de períodos"
           value={janela}
           onChange={(e) => onSelectJanela(e.target.value)}
         >
-          <option value="14d">Últimas 2 SE</option>
-          <option value="28d">Últimas 4 SE</option>
-          <option value="52w">52 Semanas (Teste)</option>
+          <option value="14d">4 Períodos (Curto)</option>
+          <option value="28d">8 Períodos (Médio)</option>
+          <option value="52w">12 Períodos (Ampliado)</option>
         </select>
 
+        <div className="segmented-control" role="group" aria-label="Unidade de visualização">
+          <button
+            type="button"
+            className={`seg-btn ${metricMode === "casos" ? "active" : ""}`}
+            onClick={() => onSelectMetricMode("casos")}
+          >
+            Casos
+          </button>
+          <button
+            type="button"
+            className={`seg-btn ${metricMode === "taxa" ? "active" : ""}`}
+            onClick={() => onSelectMetricMode("taxa")}
+          >
+            Taxa /100k
+          </button>
+        </div>
+
         <input
-          type="text"
-          placeholder="Filtrar município..."
+          type="search"
+          aria-label="Buscar município por nome ou código IBGE"
+          placeholder="Buscar município ou IBGE..."
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
         />
