@@ -14,6 +14,7 @@ export interface SeriesPoint {
   data_referencia?: string;
   casos_brutos: number;
   taxa_100k: number | null;
+  taxa_bayesiana_100k?: number | null;
 }
 
 export interface ClimaSemanaItem {
@@ -30,8 +31,13 @@ export interface ClimaSemanaItem {
 export interface LagCorrelationItem {
   lag_semanas: number;
   corr_precipitacao: number | null;
+  p_valor_precipitacao?: number | null;
+  ic95_precipitacao?: [number, number] | null;
   corr_temperatura: number | null;
+  p_valor_temperatura?: number | null;
+  ic95_temperatura?: [number, number] | null;
   n_observacoes: number;
+  amostra_reduzida?: boolean;
 }
 
 export interface SummaryResponse {

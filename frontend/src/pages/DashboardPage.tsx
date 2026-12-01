@@ -254,9 +254,15 @@ export function DashboardPage() {
                       <span>Chuva</span>
                       <strong>{item.corr_precipitacao ?? "—"}</strong>
                     </div>
+                    <div className="lag-submetric">
+                      <span>n={item.n_observacoes} • p={item.p_valor_precipitacao ?? "—"}</span>
+                    </div>
                     <div className="lag-metric">
                       <span>Temp</span>
                       <strong>{item.corr_temperatura ?? "—"}</strong>
+                    </div>
+                    <div className="lag-submetric">
+                      <span>IC95% {item.ic95_temperatura ? `[${item.ic95_temperatura[0]}, ${item.ic95_temperatura[1]}]` : "—"}</span>
                     </div>
                     <div className="lag-bar-track">
                       <div className="lag-bar-fill" style={{ width: `${barPct}%` }} />

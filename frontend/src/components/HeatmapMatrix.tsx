@@ -199,7 +199,9 @@ export function HeatmapMatrix({
     refMap.set(cellKey, info.refDate);
 
     const rawRate =
-      pt.taxa_100k !== null && pt.taxa_100k !== undefined
+      metricMode === "bayes" && pt.taxa_bayesiana_100k !== null && pt.taxa_bayesiana_100k !== undefined
+        ? pt.taxa_bayesiana_100k
+        : pt.taxa_100k !== null && pt.taxa_100k !== undefined
         ? pt.taxa_100k
         : undefined;
 

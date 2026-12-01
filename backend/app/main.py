@@ -30,56 +30,104 @@ def _suppress_small_cell(casos: int, taxa: float | None) -> tuple[int | str, flo
     return casos, taxa
 
 
+def _pearson_detail(xs: list[float], ys: list[float]) -> dict:
+    n = len(xs)
+    if n < 4:
+        return {"r": None, "p_valor": None, "ic95": None, "n": n}
+    mx = sum(xs) / n
+    my = sum(ys) / n
+    dx = [a - mx for a in xs]
+    dy = [b - my for b in ys]
+    den = math.sqrt(sum(a * a for a in dx) * sum(b * b for b in dy))
+    if den == 0:
+        return {"r": None, "p_valor": None, "ic95": None, "n": n}
+    r = sum(a * b for a, b in zip(dx, dy)) / den
+    r = max(-0.999999, min(0.999999, r))
+
+    if abs(r) >= 0.999999:
+        p_val = 0.0
+    else:
+        t_stat = abs(r) * math.sqrt((n - 2) / max(1e-12, 1.0 - r * r))
+        # Aproximação normal da distribuição t para gl >= 2
+        p_val = round(min(1.0, max(0.0, math.erfc(t_stat / math.sqrt(2.0)))), 4)
+
+    z = 0.5 * math.log((1.0 + r) / (1.0 - r))
+    se_z = 1.0 / math.sqrt(max(1, n - 3))
+    lo_z = z - 1.96 * se_z
+    hi_z = z + 1.96 * se_z
+    lo_r = round((math.exp(2.0 * lo_z) - 1.0) / (math.exp(2.0 * lo_z) + 1.0), 3)
+    hi_r = round((math.exp(2.0 * hi_z) - 1.0) / (math.exp(2.0 * hi_z) + 1.0), 3)
+
+    return {
+        "r": round(r, 3),
+        "p_valor": p_val,
+        "ic95": [lo_r, hi_r],
+        "n": n,
+    }
+
+
+def _empirical_bayes_rate(
+    casos: int,
+    pop: int | float | None,
+    prior_rate_100k: float,
+    prior_strength: float = 100_000.0,
+) -> float | None:
+    if pop is None or pop <= 0:
+        return None
+    raw_rate = (float(casos) / float(pop)) * 100_000.0
+    weight = float(pop) / (float(pop) + prior_strength)
+    return round(weight * raw_rate + (1.0 - weight) * prior_rate_100k, 2)
+
+
 def _compute_lag_correlations(
     epi_rows: list[tuple[int, int, int]],
     clima_rows: list[tuple[int, int, float | None, float | None]],
     max_lag: int = 8,
 ) -> list[dict]:
-    """Calcula correlação de Pearson entre clima (precipitação e temp) em lag 0..8 SE e casos."""
+    """Calcula correlação de Pearson, n pareado, p-valor e IC95% para lag 0..8 SE."""
     epi_map = {(ano, se): float(casos) for ano, se, casos in epi_rows}
-    prec_map = {(ano, se): prec for ano, se, prec, _ in clima_rows if prec is not None}
-    temp_map = {(ano, se): temp for ano, se, _, temp in clima_rows if temp is not None}
+    prec_map = {(ano, se): float(prec) for ano, se, prec, _ in clima_rows if prec is not None}
+    temp_map = {(ano, se): float(temp) for ano, se, _, temp in clima_rows if temp is not None}
 
-    # Ordena chaves semanais (ano * 100 + se)
     sorted_keys = sorted(set(epi_map.keys()) | set(prec_map.keys()) | set(temp_map.keys()))
     idx_map = {k: i for i, k in enumerate(sorted_keys)}
 
-    def pearson(xs: list[float], ys: list[float]) -> float | None:
-        n = len(xs)
-        if n < 4:
-            return None
-        mx = sum(xs) / n
-        my = sum(ys) / n
-        num = sum((a - mx) * (b - my) for a, b in zip(xs, ys))
-        den = math.sqrt(sum((a - mx) ** 2 for a in xs) * sum((b - my) ** 2 for b in ys))
-        if den == 0:
-            return None
-        return round(num / den, 3)
-
-    results = []
+    results: list[dict] = []
     for lag in range(0, max_lag + 1):
-        p_x, p_y = [], []
-        t_x, t_y = [], []
-        for i, k in enumerate(sorted_keys):
-            lag_idx = i - lag
-            if lag_idx < 0:
-                continue
-            k_lag = sorted_keys[lag_idx]
-            if k in epi_map:
-                y_val = epi_map[k]
-                if k_lag in prec_map and prec_map[k_lag] is not None:
-                    p_x.append(float(prec_map[k_lag]))
-                    p_y.append(y_val)
-                if k_lag in temp_map and temp_map[k_lag] is not None:
-                    t_x.append(float(temp_map[k_lag]))
-                    t_y.append(y_val)
+        xs_prec: list[float] = []
+        ys_prec: list[float] = []
+        xs_temp: list[float] = []
+        ys_temp: list[float] = []
 
-        results.append({
-            "lag_semanas": lag,
-            "corr_precipitacao": pearson(p_x, p_y),
-            "corr_temperatura": pearson(t_x, t_y),
-            "n_observacoes": max(len(p_x), len(t_x)),
-        })
+        for k, epi_val in epi_map.items():
+            idx = idx_map.get(k)
+            if idx is None or idx - lag < 0:
+                continue
+            clima_k = sorted_keys[idx - lag]
+            if clima_k in prec_map:
+                xs_prec.append(prec_map[clima_k])
+                ys_prec.append(epi_val)
+            if clima_k in temp_map:
+                xs_temp.append(temp_map[clima_k])
+                ys_temp.append(epi_val)
+
+        st_prec = _pearson_detail(xs_prec, ys_prec)
+        st_temp = _pearson_detail(xs_temp, ys_temp)
+        n_obs = max(st_prec["n"], st_temp["n"])
+
+        results.append(
+            {
+                "lag_semanas": lag,
+                "corr_precipitacao": st_prec["r"],
+                "p_valor_precipitacao": st_prec["p_valor"],
+                "ic95_precipitacao": st_prec["ic95"],
+                "corr_temperatura": st_temp["r"],
+                "p_valor_temperatura": st_temp["p_valor"],
+                "ic95_temperatura": st_temp["ic95"],
+                "n_observacoes": n_obs,
+                "amostra_reduzida": n_obs < 12,
+            }
+        )
     return results
 
 
