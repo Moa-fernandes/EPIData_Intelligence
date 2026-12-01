@@ -7,7 +7,7 @@ export interface MunicipioItem {
 
 export interface SeriesPoint {
   eixo: string;
-  granularidade: string;
+  granularidade: "se" | "mes" | string;
   ano: number;
   periodo_num: number;
   periodo_rotulo?: string;
@@ -54,23 +54,50 @@ export interface SummaryResponse {
   limitations: string[];
 }
 
-const API_BASE = import.meta.env.VITE_API_URL || "";
+const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+
+async function fetchStaticMunicipio(municipio: string): Promise<SummaryResponse> {
+  const cleanCode = municipio.replace(/\D/g, "") || "3304557";
+  const staticUrl = `/data/by_municipio/${cleanCode}.json`;
+  let res = await fetch(staticUrl);
+  if (!res.ok) {
+    res = await fetch("/data/by_municipio/3304557.json");
+  }
+  if (!res.ok) {
+    throw new Error(`Falha ao carregar dados estáticos (${res.status})`);
+  }
+  const text = await res.text();
+  if (text.trim().startsWith("<!")) {
+    throw new Error("Arquivos JSON dos municípios não encontrados em public/data.");
+  }
+  return JSON.parse(text) as SummaryResponse;
+}
 
 export async function fetchSummary(municipio = "3304557"): Promise<SummaryResponse> {
   const base = API_BASE || window.location.origin;
   const url = new URL(`${base}/api/v1/summary`);
   url.searchParams.set("municipio", municipio);
-  const res = await fetch(url.toString());
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status}`);
+
+  try {
+    const res = await fetch(url.toString());
+    const contentType = res.headers.get("content-type") || "";
+    const raw = await res.text();
+
+    if (res.ok && contentType.includes("application/json") && !raw.trim().startsWith("<!")) {
+      return JSON.parse(raw) as SummaryResponse;
+    }
+    return await fetchStaticMunicipio(municipio);
+  } catch {
+    return await fetchStaticMunicipio(municipio);
   }
-  return res.json();
 }
 
 export function getExportUrl(municipio: string, fmt: "csv" | "json" = "csv"): string {
-  const base = API_BASE || window.location.origin;
-  const url = new URL(`${base}/api/v1/export`);
-  url.searchParams.set("municipio", municipio);
-  url.searchParams.set("fmt", fmt);
-  return url.toString();
+  if (API_BASE) {
+    const url = new URL(`${API_BASE}/api/v1/export`);
+    url.searchParams.set("municipio", municipio);
+    url.searchParams.set("fmt", fmt);
+    return url.toString();
+  }
+  return `/data/by_municipio/${municipio.replace(/\D/g, "") || "3304557"}.json`;
 }

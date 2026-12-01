@@ -370,8 +370,8 @@ html, body, #root {
   color: var(--btn-text-active);
 }
 
-.content-area {
-  padding: 18px 22px;
+ .content-area {
+  padding: 18px 22px 58px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -693,13 +693,15 @@ html, body, #root {
   color: #ef4444;
 }
 
-.footer-bar {
+ .footer-bar {
   margin-top: auto;
-  padding-top: 12px;
+  padding: 14px 16px;
   border-top: 1px solid var(--border);
   display: flex;
-  justify-content: space-between;
-  font-size: 0.75rem;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  font-size: 0.78rem;
   color: var(--muted);
 }
 

@@ -362,8 +362,7 @@ export function DashboardPage() {
           )}
 
           <footer className="footer-bar">
-            <span>EPIData Intelligence • Vigilância & Clima (RJ)</span>
-            <span>Desenvolvido por Moacir Fernandes</span>
+            <span>© 2026 EPIData Intelligence • Desenvolvido por Moacir Fernandes</span>
           </footer>
         </main>
       </div>
