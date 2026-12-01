@@ -54,10 +54,11 @@ export interface SummaryResponse {
   limitations: string[];
 }
 
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const API_BASE = import.meta.env.VITE_API_URL || "";
 
 export async function fetchSummary(municipio = "3304557"): Promise<SummaryResponse> {
-  const url = new URL(`${API_BASE}/api/v1/summary`);
+  const base = API_BASE || window.location.origin;
+  const url = new URL(`${base}/api/v1/summary`);
   url.searchParams.set("municipio", municipio);
   const res = await fetch(url.toString());
   if (!res.ok) {
@@ -67,7 +68,8 @@ export async function fetchSummary(municipio = "3304557"): Promise<SummaryRespon
 }
 
 export function getExportUrl(municipio: string, fmt: "csv" | "json" = "csv"): string {
-  const url = new URL(`${API_BASE}/api/v1/export`);
+  const base = API_BASE || window.location.origin;
+  const url = new URL(`${base}/api/v1/export`);
   url.searchParams.set("municipio", municipio);
   url.searchParams.set("fmt", fmt);
   return url.toString();
