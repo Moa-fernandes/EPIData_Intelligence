@@ -1,52 +1,48 @@
 services:
   db:
     image: postgres:16-alpine
-    container_name: epidata_postgres
+    container_name: epidata-postgres
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-epidata}
-      POSTGRES_USER: ${POSTGRES_USER:-epidata_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local}
+      POSTGRES_USER: epidata_user
+      POSTGRES_PASSWORD: change_me_local
+      POSTGRES_DB: epidata
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "5432:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - epidata_pgdata:/var/lib/postgresql/data
+      - ./backend/epidata/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-epidata_user} -d ${POSTGRES_DB:-epidata}"]
+      test: ["CMD-SHELL", "pg_isready -U epidata_user -d epidata"]
       interval: 5s
       timeout: 5s
       retries: 10
 
   backend:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: epidata_backend
-    env_file:
-      - .env
-    volumes:
-      - ./backend:/app
-      - ./data:/app/data
-      - ./configs:/app/configs
-    ports:
-      - "${API_PORT:-8000}:8000"
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: epidata-backend
     depends_on:
       db:
         condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://epidata_user:change_me_local@db:5432/epidata
+    volumes:
+      - ./data:/app/data
+    ports:
+      - "8000:8000"
 
   frontend:
     build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: epidata_frontend
-    environment:
-      - VITE_API_URL=${VITE_API_URL:-http://localhost:8000}
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-    ports:
-      - "5173:5173"
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_API_URL: http://localhost:8000
+    container_name: epidata-frontend
     depends_on:
       - backend
+    ports:
+      - "5173:80"
 
 volumes:
-  pgdata:
+  epidata_pgdata:

@@ -14,6 +14,24 @@ export interface SeriesPoint {
   taxa_100k: number | null;
 }
 
+export interface ClimaSemanaItem {
+  codigo_estacao: string;
+  distancia_km: number | null;
+  ano: number;
+  semana_epi: number;
+  precipitacao_mm: number | null;
+  temp_media_c: number | null;
+  umidade_media_pct: number | null;
+  dias_validos: number;
+}
+
+export interface LagCorrelationItem {
+  lag_semanas: number;
+  corr_precipitacao: number | null;
+  corr_temperatura: number | null;
+  n_observacoes: number;
+}
+
 export interface SummaryResponse {
   project: string;
   uf: string;
@@ -23,6 +41,8 @@ export interface SummaryResponse {
   selected_municipio?: string;
   municipios: MunicipioItem[];
   series?: SeriesPoint[];
+  clima_semanal?: ClimaSemanaItem[];
+  lag_correlations?: LagCorrelationItem[];
   limitations: string[];
 }
 
@@ -36,4 +56,11 @@ export async function fetchSummary(municipio = "3304557"): Promise<SummaryRespon
     throw new Error(`HTTP ${res.status}`);
   }
   return res.json();
+}
+
+export function getExportUrl(municipio: string, fmt: "csv" | "json" = "csv"): string {
+  const url = new URL(`${API_BASE}/api/v1/export`);
+  url.searchParams.set("municipio", municipio);
+  url.searchParams.set("fmt", fmt);
+  return url.toString();
 }

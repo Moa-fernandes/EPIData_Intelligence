@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { fetchSummary, type SummaryResponse } from "../services/api";
+import { fetchSummary, getExportUrl, type SummaryResponse } from "../services/api";
 import { TopBar } from "../components/TopBar";
 import { HeroBanner } from "../components/HeroBanner";
 import { HeatmapMatrix } from "../components/HeatmapMatrix";
@@ -55,6 +55,11 @@ export function DashboardPage() {
     return EIXOS.find((e) => e.id === selectedEixo) || EIXOS[0];
   }, [selectedEixo]);
 
+  const latestClima = useMemo(() => {
+    const arr = summary?.clima_semanal || [];
+    return arr.length > 0 ? arr[arr.length - 1] : null;
+  }, [summary]);
+
   return (
     <div>
       <TopBar
@@ -92,25 +97,37 @@ export function DashboardPage() {
 
           <div style={{ marginTop: 14 }}>
             <h3>Municípios ({filteredMunicipios.length})</h3>
-            <div style={{ maxHeight: 210, overflowY: "auto", fontSize: "0.84rem" }}>
+            <div className="mun-scroll">
               {filteredMunicipios.slice(0, 30).map((m) => (
                 <div
                   key={m.codigo_ibge_7}
                   onClick={() => setSelectedMunicipio(m.codigo_ibge_7)}
-                  style={{
-                    padding: "5px 6px",
-                    cursor: "pointer",
-                    borderRadius: 4,
-                    background:
-                      m.codigo_ibge_7 === selectedMunicipio
-                        ? "rgba(59, 130, 246, 0.25)"
-                        : "transparent",
-                  }}
+                  className={`mun-row ${m.codigo_ibge_7 === selectedMunicipio ? "selected" : ""}`}
                 >
-                  {m.nome} <span style={{ color: "#64748b" }}>({m.codigo_ibge_7})</span>
+                  <span>{m.nome}</span>
+                  <span style={{ color: "#64748b", fontSize: "0.75rem" }}>{m.codigo_ibge_7}</span>
                 </div>
               ))}
             </div>
+          </div>
+
+          <div className="export-actions">
+            <a
+              className="btn-export"
+              href={getExportUrl(selectedMunicipio, "csv")}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Exportar CSV (&lt;5 suprimido)
+            </a>
+            <a
+              className="btn-export"
+              href={getExportUrl(selectedMunicipio, "json")}
+              target="_blank"
+              rel="noreferrer"
+            >
+              JSON
+            </a>
           </div>
 
           <button
@@ -151,6 +168,39 @@ export function DashboardPage() {
             janela={janela}
             series={summary?.series || []}
           />
+
+          <div style={{ marginTop: 18 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+              <h3 style={{ margin: 0 }}>
+                Defasagem Climática (0–8 Semanas) — {activeMunObj.nome}
+              </h3>
+              {latestClima && (
+                <span className="badge">
+                  Estação {latestClima.codigo_estacao} ({latestClima.distancia_km ?? "?"} km) • Temp {latestClima.temp_media_c ?? "—"}°C • Chuva {latestClima.precipitacao_mm ?? "—"} mm
+                </span>
+              )}
+            </div>
+
+            <div className="lag-grid">
+              {(summary?.lag_correlations || []).map((item) => (
+                <div
+                  key={item.lag_semanas}
+                  className="lag-card"
+                  style={{
+                    borderColor: selectedEixo === "clima_lag" ? "rgba(34, 211, 238, 0.45)" : undefined,
+                  }}
+                >
+                  <div style={{ fontWeight: 700, color: "#e0f2fe" }}>Lag {item.lag_semanas} SE</div>
+                  <div style={{ color: "#94a3b8", marginTop: 2 }}>
+                    Chuva r: <strong style={{ color: "#f1f5f9" }}>{item.corr_precipitacao ?? "—"}</strong>
+                  </div>
+                  <div style={{ color: "#94a3b8" }}>
+                    Temp r: <strong style={{ color: "#f1f5f9" }}>{item.corr_temperatura ?? "—"}</strong>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
 
           {showRefModal && (
             <div style={{ marginTop: 16 }}>

@@ -60,3 +60,47 @@ CREATE TABLE IF NOT EXISTS series_epidemiologicas (
 
 CREATE INDEX IF NOT EXISTS idx_series_epi_mun_eixo
     ON series_epidemiologicas (codigo_ibge_7, eixo, ano, periodo_num);
+
+ALTER TABLE municipios_rj
+    ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION,
+    ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
+
+CREATE TABLE IF NOT EXISTS clima_semanal_rj (
+    id BIGSERIAL PRIMARY KEY,
+    codigo_ibge_7 CHAR(7) NOT NULL REFERENCES municipios_rj(codigo_ibge_7),
+    codigo_estacao VARCHAR(16) NOT NULL,
+    distancia_km DOUBLE PRECISION,
+    ano INTEGER NOT NULL,
+    semana_epi INTEGER NOT NULL,
+    precipitacao_mm DOUBLE PRECISION,
+    temp_media_c DOUBLE PRECISION,
+    umidade_media_pct DOUBLE PRECISION,
+    dias_validos INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (codigo_ibge_7, ano, semana_epi)
+);
+
+CREATE INDEX IF NOT EXISTS idx_clima_semanal_mun_ano_se
+    ON clima_semanal_rj (codigo_ibge_7, ano, semana_epi);
+
+ALTER TABLE municipios_rj
+    ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION,
+    ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
+
+CREATE TABLE IF NOT EXISTS clima_semanal_rj (
+    id BIGSERIAL PRIMARY KEY,
+    codigo_ibge_7 CHAR(7) NOT NULL REFERENCES municipios_rj(codigo_ibge_7),
+    codigo_estacao VARCHAR(16) NOT NULL,
+    distancia_km DOUBLE PRECISION,
+    ano INTEGER NOT NULL,
+    semana_epi INTEGER NOT NULL,
+    precipitacao_mm DOUBLE PRECISION,
+    temp_media_c DOUBLE PRECISION,
+    umidade_media_pct DOUBLE PRECISION,
+    dias_validos INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (codigo_ibge_7, ano, semana_epi)
+);
+
+CREATE INDEX IF NOT EXISTS idx_clima_semanal_mun_ano_se
+    ON clima_semanal_rj (codigo_ibge_7, ano, semana_epi);
