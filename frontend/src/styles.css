@@ -1,0 +1,216 @@
+:root {
+  --bg-canvas: #070d19;
+  --bg-panel: #0d172a;
+  --bg-panel-2: #12203a;
+  --border-subtle: rgba(56, 189, 248, 0.16);
+  --accent-cyan: #22d3ee;
+  --accent-blue: #3b82f6;
+  --text-main: #f1f5f9;
+  --text-muted: #94a3b8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  background: var(--bg-canvas);
+  color: var(--text-main);
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  background: #0a1324;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.brand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #e0f2fe;
+}
+
+.filters-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+select, input {
+  background: var(--bg-panel-2);
+  color: var(--text-main);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 0.9rem;
+}
+
+.hero-banner {
+  margin: 16px 20px;
+  padding: 22px 24px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.hero-banner h1 {
+  margin: 6px 0 8px;
+  font-size: 1.45rem;
+}
+
+.hero-banner p {
+  margin: 0;
+  color: #cbd5e1;
+  max-width: 720px;
+  font-size: 0.92rem;
+}
+
+.hero-focus-card {
+  background: rgba(7, 13, 25, 0.72);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 12px 16px;
+}
+
+.badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  background: rgba(34, 211, 238, 0.14);
+  color: var(--accent-cyan);
+  border: 1px solid rgba(34, 211, 238, 0.35);
+}
+
+.grid-main {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 16px;
+  padding: 0 20px 24px;
+}
+
+@media (max-width: 900px) {
+  .grid-main {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 14px;
+}
+
+.panel h2, .panel h3 {
+  margin: 0 0 10px;
+  font-size: 0.98rem;
+}
+
+.axis-btn {
+  width: 100%;
+  text-align: left;
+  padding: 9px 11px;
+  margin-bottom: 6px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: rgba(18, 32, 58, 0.65);
+  color: var(--text-main);
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.88rem;
+}
+
+.axis-btn.active {
+  background: rgba(34, 211, 238, 0.14);
+  border-color: rgba(34, 211, 238, 0.45);
+  color: #ecfeff;
+}
+
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.kpi-card {
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.kpi-label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.kpi-value {
+  font-size: 1.35rem;
+  font-weight: 700;
+  margin-top: 4px;
+  color: #e0f2fe;
+}
+
+.matrix-grid {
+  display: grid;
+  grid-template-columns: 190px repeat(8, 1fr);
+  gap: 4px;
+  overflow-x: auto;
+  font-size: 0.75rem;
+}
+
+.matrix-cell {
+  padding: 6px 4px;
+  text-align: center;
+  border-radius: 4px;
+  background: #172a4c;
+  color: #cbd5e1;
+}
+
+.matrix-row-label {
+  text-align: left;
+  padding: 6px 8px;
+  color: #cbd5e1;
+  background: rgba(18, 32, 58, 0.7);
+  border-radius: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.heat-low { background: #1d4ed8; color: #eff6ff; }
+.heat-mid { background: #0284c7; color: #f0f9ff; }
+.heat-high { background: #eab308; color: #0f172a; font-weight: 600; }
+
+.limitations-box {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.85);
+  border-left: 3px solid var(--accent-cyan);
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.limitations-box ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
