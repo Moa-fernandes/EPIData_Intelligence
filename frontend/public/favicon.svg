@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="epiCyanGreen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06b6d4" />
+      <stop offset="52%" stop-color="#10b981" />
+      <stop offset="100%" stop-color="#22c55e" />
+    </linearGradient>
+  </defs>
+  <path
+    fill="url(#epiCyanGreen)"
+    stroke="#ffffff"
+    stroke-width="3"
+    stroke-linejoin="round"
+    d="M32 3C15.43 3 2 14.86 2 29.5c0 5.45 1.82 10.52 4.95 14.74L4.2 58.6a2.1 2.1 0 0 0 2.82 2.48l14.62-5.45A31.4 31.4 0 0 0 32 56c16.57 0 30-11.86 30-26.5S48.57 3 32 3z"
+  />
+  <text
+    x="32.8"
+    y="39.5"
+    text-anchor="middle"
+    fill="#ffffff"
+    font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    font-size="26.5"
+    font-weight="900"
+    letter-spacing="2.4"
+  >
+    EPI
+  </text>
+</svg>
