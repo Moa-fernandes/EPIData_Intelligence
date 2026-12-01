@@ -53,7 +53,9 @@ export function TopBar({
           value={anoFiltro}
           onChange={(e) => onSelectAno(e.target.value)}
         >
-          <option value="all">Todos os anos (2023–2024)</option>
+          <option value="all">Todos os anos (2023–2026)</option>
+          <option value="2026">Ano 2026 (Vigente)</option>
+          <option value="2025">Ano 2025</option>
           <option value="2024">Ano 2024</option>
           <option value="2023">Ano 2023</option>
         </select>

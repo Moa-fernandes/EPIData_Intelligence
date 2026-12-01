@@ -360,10 +360,10 @@ def load_sim_sih_and_sinan(conn, raw_dir: Path) -> int:
     pop_by_c7 = _pop_map(conn)
     total_upserted = 0
 
-    # 1. SIM (mortalidade) - proxies A08 e A09 separados
-    sim_file = _latest_file(raw_dir, "sim_mortalidade_rj_*.parquet")
-    if sim_file:
-        run_id = _latest_run_id(conn, "sim_mortalidade_rj")
+    # 1. SIM (mortalidade) - todos os anos disponíveis
+    sim_files = sorted(raw_dir.glob("sim_mortalidade_rj_*.parquet"))
+    run_id = _latest_run_id(conn, "sim_mortalidade_rj")
+    for sim_file in sim_files:
         cols = set(pq.read_schema(sim_file).names)
         mun_col = "CODMUNRES" if "CODMUNRES" in cols else next((c for c in cols if "MUN" in c.upper()), None)
         cid_col = "CAUSABAS" if "CAUSABAS" in cols else next((c for c in cols if "CID" in c.upper() or "CAUSA" in c.upper()), None)
@@ -395,10 +395,10 @@ def load_sim_sih_and_sinan(conn, raw_dir: Path) -> int:
                     recs.append((c7, eixo_name, "mes", int(row["ano"]), int(row["mes"]), qtd, pop, taxa, run_id))
             total_upserted += _upsert_series(conn, recs)
 
-    # 2. SIH (internações RD) - proxies A08 e A09 separados
-    sih_file = _latest_file(raw_dir, "sih_internacoes_rj_*.parquet")
-    if sih_file:
-        run_id = _latest_run_id(conn, "sih_internacoes_rj")
+    # 2. SIH (internações RD) - todos os anos disponíveis (2023-2026)
+    sih_files = sorted(raw_dir.glob("sih_internacoes_rj_*.parquet"))
+    run_id = _latest_run_id(conn, "sih_internacoes_rj")
+    for sih_file in sih_files:
         cols = set(pq.read_schema(sih_file).names)
         mun_col = "MUNIC_RES" if "MUNIC_RES" in cols else next((c for c in cols if "MUNIC" in c.upper()), None)
         diag_col = "DIAG_PRINC" if "DIAG_PRINC" in cols else next((c for c in cols if "DIAG" in c.upper()), None)

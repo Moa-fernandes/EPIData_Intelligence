@@ -12,48 +12,17 @@ interface HeatmapMatrixProps {
 const ALL_PERIODOS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 const EIXOS_LINHAS = [
-  {
-    key: "dengue_sinan",
-    label: "SINAN Dengue",
-    unidade: "Semana Epidemiológica (SE)",
-    eixoGroup: "dengue_se",
-  },
-  {
-    key: "sih_a08",
-    label: "SIH Internações CID A08",
-    unidade: "Mês de competência (Proxy Viral)",
-    eixoGroup: "a08_proxy",
-  },
-  {
-    key: "sim_a08",
-    label: "SIM Óbitos CID A08",
-    unidade: "Mês de ocorrência (Proxy Viral)",
-    eixoGroup: "a08_proxy",
-  },
-  {
-    key: "sih_a09",
-    label: "SIH Internações CID A09",
-    unidade: "Mês de competência (Proxy Amplo)",
-    eixoGroup: "a09_proxy",
-  },
-  {
-    key: "sim_a09",
-    label: "SIM Óbitos CID A09",
-    unidade: "Mês de ocorrência (Proxy Amplo)",
-    eixoGroup: "a09_proxy",
-  },
+  { key: "dengue_sinan", label: "Dengue (SINAN)", tipo: "SE", eixoGroup: "dengue_se" },
+  { key: "sih_a08", label: "Internação A08 (SIH)", tipo: "Mês", eixoGroup: "a08_proxy" },
+  { key: "sim_a08", label: "Óbito A08 (SIM)", tipo: "Mês", eixoGroup: "a08_proxy" },
+  { key: "sih_a09", label: "Internação A09 (SIH)", tipo: "Mês", eixoGroup: "a09_proxy" },
+  { key: "sim_a09", label: "Óbito A09 (SIM)", tipo: "Mês", eixoGroup: "a09_proxy" },
 ];
 
 function visiblePeriodsCount(janela: string): number {
   if (janela === "14d") return 4;
   if (janela === "28d") return 8;
   return 12;
-}
-
-function janelaLabel(janela: string): string {
-  if (janela === "14d") return "Recorte curto (4 períodos)";
-  if (janela === "28d") return "Recorte médio (8 períodos)";
-  return "Recorte anual (12 períodos)";
 }
 
 function formatCasosCell(qtd: number | undefined, isFocused: boolean): { text: string; cls: string } {
@@ -95,7 +64,7 @@ export function HeatmapMatrix({
 
   const casosLookup = new Map<string, number>();
   const taxaLookup = new Map<string, number>();
-  let totalCasosJanela = 0;
+  let totalJanela = 0;
 
   for (const pt of series) {
     if (anoFiltro !== "all" && String(pt.ano) !== anoFiltro) continue;
@@ -105,7 +74,7 @@ export function HeatmapMatrix({
       taxaLookup.set(key, (taxaLookup.get(key) || 0) + pt.taxa_100k);
     }
     if (periodos.includes(pt.periodo_num)) {
-      totalCasosJanela += pt.casos_brutos;
+      totalJanela += pt.casos_brutos;
     }
   }
 
@@ -119,46 +88,26 @@ export function HeatmapMatrix({
     <div>
       <div className="section-header">
         <div>
-          <h2>Matriz de Série por Período — {municipioNome}</h2>
+          <h2>Série por Período — {municipioNome}</h2>
           <p className="section-desc">
-            Cada coluna (Período 1 a Período {colsCount}) representa a posição sequencial do período na série
-            (Semana Epidemiológica no SINAN; Mês de competência/ocorrência no SIH/SIM) • {janelaLabel(janela)} •{" "}
-            <strong>{totalCasosJanela.toLocaleString("pt-BR")}</strong> registros no recorte.
+            Colunas 1 a {colsCount} indicam a posição sequencial na série (Semana Epidemiológica no SINAN; Mês no SIH/SIM) •{" "}
+            <strong>{totalJanela.toLocaleString("pt-BR")}</strong> registros no recorte.
           </p>
         </div>
 
-        <div className="legend-row" aria-label="Legenda de intensidade">
-          {metricMode === "casos" ? (
-            <>
-              <span className="legend-chip">
-                <span className="legend-swatch" style={{ background: "#13233d" }} /> 0 registros
-              </span>
-              <span className="legend-chip">
-                <span className="legend-swatch" style={{ background: "#1d4ed8" }} /> &lt;5 (sigilo)
-              </span>
-              <span className="legend-chip">
-                <span className="legend-swatch" style={{ background: "#0284c7" }} /> 5–14
-              </span>
-              <span className="legend-chip">
-                <span className="legend-swatch" style={{ background: "#eab308" }} /> ≥15
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="legend-chip">
-                <span className="legend-swatch" style={{ background: "#13233d" }} /> 0,0 /100k
-              </span>
-              <span className="legend-chip">
-                <span className="legend-swatch" style={{ background: "#1d4ed8" }} /> &lt;10 /100k
-              </span>
-              <span className="legend-chip">
-                <span className="legend-swatch" style={{ background: "#0284c7" }} /> 10–49,9 /100k
-              </span>
-              <span className="legend-chip">
-                <span className="legend-swatch" style={{ background: "#eab308" }} /> ≥50 /100k
-              </span>
-            </>
-          )}
+        <div className="legend-row">
+          <span className="legend-chip">
+            <span className="legend-swatch" style={{ background: "#13233d" }} /> 0
+          </span>
+          <span className="legend-chip">
+            <span className="legend-swatch" style={{ background: "#1d4ed8" }} /> {metricMode === "casos" ? "<5" : "<10/100k"}
+          </span>
+          <span className="legend-chip">
+            <span className="legend-swatch" style={{ background: "#0284c7" }} /> {metricMode === "casos" ? "5–14" : "10–49,9"}
+          </span>
+          <span className="legend-chip">
+            <span className="legend-swatch" style={{ background: "#eab308" }} /> {metricMode === "casos" ? "≥15" : "≥50"}
+          </span>
         </div>
       </div>
 
@@ -166,12 +115,12 @@ export function HeatmapMatrix({
         <div
           className="matrix-grid"
           style={{
-            gridTemplateColumns: `215px repeat(${colsCount}, minmax(56px, 1fr))`,
+            gridTemplateColumns: `185px repeat(${colsCount}, minmax(54px, 1fr))`,
           }}
         >
-          <div className="matrix-header-cell">Indicador / Fonte</div>
+          <div className="matrix-header-cell">Indicador</div>
           {periodos.map((p) => (
-            <div key={p} className="matrix-header-cell" title={`Período sequencial ${p} na série`}>
+            <div key={p} className="matrix-header-cell">
               Período {p}
             </div>
           ))}
@@ -180,12 +129,9 @@ export function HeatmapMatrix({
             const isFocused = row.eixoGroup === selectedEixo;
             return (
               <div key={row.key} style={{ display: "contents" }}>
-                <div
-                  className={`matrix-row-label ${isFocused ? "focused" : ""}`}
-                  title={`${row.label} — ${row.unidade}`}
-                >
-                  <div className="matrix-row-title">{row.label}</div>
-                  <div className="matrix-row-sub">{row.unidade}</div>
+                <div className={`matrix-row-label ${isFocused ? "focused" : ""}`}>
+                  <span>{row.label}</span>
+                  <span className="matrix-row-badge">{row.tipo}</span>
                 </div>
                 {periodos.map((p) => {
                   const qtd = casosLookup.get(`${row.key}:${p}`);
@@ -199,9 +145,9 @@ export function HeatmapMatrix({
                     <div
                       key={`${row.key}-${p}`}
                       className={cell.cls}
-                      title={`${row.label} • Período ${p} (${row.unidade}): ${qtd ?? 0} casos | Taxa: ${
-                        taxa !== undefined ? taxa.toFixed(2) : "—"
-                      } / 100k hab.`}
+                      title={`${row.label} • Período ${p} (${row.tipo}): ${qtd ?? 0} casos${
+                        taxa !== undefined ? ` • ${taxa.toFixed(2)} /100k` : ""
+                      }`}
                     >
                       {cell.text}
                     </div>

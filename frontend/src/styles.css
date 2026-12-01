@@ -6,10 +6,9 @@
   --border-subtle: rgba(56, 189, 248, 0.16);
   --border-strong: rgba(34, 211, 238, 0.5);
   --accent-cyan: #22d3ee;
-  --accent-blue: #38bdf8;
   --accent-amber: #eab308;
   --text-main: #f1f5f9;
-  --tet-muted: #94a3b8;
+  --text-muted: #94a3b8;
   --radius-lg: 14px;
   --radius-md: 10px;
   --radius-sm: 7px;
@@ -59,7 +58,6 @@ body {
   gap: 10px;
   font-weight: 700;
   font-size: 0.98rem;
-  letter-spacing: 0.01em;
   color: #f8fafc;
 }
 
@@ -89,7 +87,7 @@ input {
   padding: 7px 11px;
   font-size: 0.84rem;
   min-height: 36px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 select:hover,
@@ -122,7 +120,6 @@ input:focus {
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .seg-btn.active {
@@ -145,7 +142,7 @@ input:focus {
 
 .hero-banner h1 {
   margin: 10px 0 6px;
-  font-size: clamp(1.2rem, 2.2vw, 1.58rem);
+  font-size: clamp(1.2rem, 2.2vw, 1.56rem);
   font-weight: 700;
   letter-spacing: -0.02em;
   color: #f8fafc;
@@ -163,8 +160,7 @@ input:focus {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   padding: 14px 18px;
-  min-width: 225px;
-  backdrop-filter: blur(6px);
+  min-width: 220px;
 }
 
 .badge {
@@ -201,7 +197,7 @@ input:focus {
 
 .grid-main {
   display: grid;
-  grid-template-columns: 315px minmax(0, 1fr);
+  grid-template-columns: 300px minmax(0, 1fr);
   gap: 16px;
   padding: 12px 22px 24px;
   align-items: start;
@@ -253,6 +249,7 @@ input:focus {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
+  font-size: 0.85rem;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
 
@@ -265,22 +262,12 @@ input:focus {
   background: linear-gradient(90deg, rgba(34, 211, 238, 0.18), rgba(56, 189, 248, 0.09));
   border-color: var(--border-strong);
   color: #ecfeff;
-}
-
-.axis-title {
-  font-size: 0.85rem;
   font-weight: 600;
-}
-
-.axis-sub {
-  font-size: 0.72rem;
-  color: var(--text-muted);
-  margin-top: 2px;
 }
 
 .axis-tag {
   font-size: 0.7rem;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
   background: rgba(7, 13, 25, 0.65);
   color: #bae6fd;
@@ -305,7 +292,6 @@ input:focus {
   align-items: center;
   gap: 8px;
   border-bottom: 1px solid rgba(56, 189, 248, 0.05);
-  transition: background 0.12s ease;
 }
 
 .mun-row:last-child {
@@ -354,12 +340,6 @@ input:focus {
   overflow-wrap: anywhere;
 }
 
-.kpi-sub {
-  font-size: 0.71rem;
-  color: #64748b;
-  margin-top: 3px;
-}
-
 .matrix-wrap {
   width: 100%;
   overflow-x: auto;
@@ -368,13 +348,13 @@ input:focus {
 
 .matrix-grid {
   display: grid;
-  gap: 5px;
-  min-width: 620px;
+  gap: 6px;
+  min-width: 600px;
   font-size: 0.76rem;
 }
 
 .matrix-header-cell {
-  padding: 7px 6px;
+  padding: 8px 6px;
   text-align: center;
   font-weight: 700;
   color: #bae6fd;
@@ -384,7 +364,7 @@ input:focus {
 }
 
 .matrix-cell {
-  padding: 8px 6px;
+  padding: 9px 6px;
   text-align: center;
   border-radius: 6px;
   background: #13233d;
@@ -393,37 +373,36 @@ input:focus {
   display: flex;
   align-items: center;
   justify-content: center;
+  font-weight: 500;
 }
 
 .matrix-row-label {
   text-align: left;
-  padding: 6px 10px;
-  color: #cbd5e1;
+  padding: 8px 10px;
+  color: #e2e8f0;
   background: rgba(18, 32, 58, 0.85);
   border-radius: 6px;
   border: 1px solid rgba(56, 189, 248, 0.08);
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
 }
 
 .matrix-row-label.focused {
   border-color: rgba(34, 211, 238, 0.55);
   color: #ecfeff;
-}
-
-.matrix-row-title {
-  font-size: 0.78rem;
   font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.matrix-row-sub {
-  font-size: 0.68rem;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.matrix-row-badge {
+  font-size: 0.66rem;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(7, 13, 25, 0.6);
+  color: #94a3b8;
+  flex-shrink: 0;
 }
 
 .heat-low {
@@ -466,19 +445,17 @@ input:focus {
 
 .lag-grid {
   display: grid;
-  grid-template-columns: repeat(9, minmax(96px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
   margin-top: 10px;
-  overflow-x: auto;
-  padding-bottom: 4px;
 }
 
 .lag-card {
   background: var(--bg-panel-2);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  padding: 9px 10px;
-  font-size: 0.75rem;
+  padding: 11px 12px;
+  font-size: 0.78rem;
 }
 
 .lag-card.peak {
@@ -490,8 +467,8 @@ input:focus {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 4px;
-  margin-bottom: 5px;
+  gap: 6px;
+  margin-bottom: 6px;
 }
 
 .lag-title {
@@ -500,8 +477,8 @@ input:focus {
 }
 
 .lag-peak-pill {
-  font-size: 0.65rem;
-  padding: 1px 6px;
+  font-size: 0.66rem;
+  padding: 2px 7px;
   border-radius: 999px;
   background: rgba(34, 211, 238, 0.2);
   color: #67e8f9;
@@ -512,7 +489,7 @@ input:focus {
   display: flex;
   justify-content: space-between;
   color: var(--text-muted);
-  margin-top: 2px;
+  margin-top: 3px;
 }
 
 .lag-metric strong {
@@ -523,7 +500,7 @@ input:focus {
   height: 4px;
   border-radius: 999px;
   background: rgba(148, 163, 184, 0.18);
-  margin-top: 7px;
+  margin-top: 8px;
   overflow: hidden;
 }
 
@@ -537,24 +514,23 @@ input:focus {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin-top: 14px;
 }
 
 .btn-export {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
   padding: 8px 12px;
   border-radius: var(--radius-sm);
   border: 1px solid rgba(34, 211, 238, 0.4);
   background: rgba(34, 211, 238, 0.12);
   color: #ecfeff;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
   flex: 1 1 auto;
-  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 .btn-export:hover {
@@ -622,12 +598,19 @@ input:focus {
   }
 }
 
+@media (max-width: 680px) {
+  .lag-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 560px) {
   .topbar {
     padding: 10px 14px;
   }
 
-  .kpi-row {
+  .kpi-row,
+  .lag-grid {
     grid-template-columns: 1fr;
   }
 
