@@ -52,16 +52,26 @@ export interface SummaryResponse {
   limitations: string[];
 }
 
-const RAW_API_BASE = (import.meta.env.VITE_API_URL || "https://epidata-intelligence-api.onrender.com").trim().replace(/\/+$/, "");
+const DEFAULT_PROD_API = "https://epidata-intelligence-api.onrender.com";
+const ENV_API_BASE = String(import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "");
+const RAW_API_BASE = ENV_API_BASE || DEFAULT_PROD_API;
 
 function buildApiUrl(path: string, params?: Record<string, string>): string {
   const cleanPath = path.startsWith("/") ? path : `/${path}`;
-  const base = RAW_API_BASE.startsWith("http") ? RAW_API_BASE : `https://${RAW_API_BASE.replace(/^\/+/, "")}`;
-  const url = new URL(`${base}${cleanPath}`);
-  if (params) {
-    Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+  const normalizedBase = RAW_API_BASE.startsWith("http")
+    ? RAW_API_BASE
+    : `https://${RAW_API_BASE.replace(/^\/+/, "")}`;
+  const fullStr = `${normalizedBase}${cleanPath}`;
+  try {
+    const url = new URL(fullStr);
+    if (params) {
+      Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+    }
+    return url.toString();
+  } catch {
+    const query = params ? new URLSearchParams(params).toString() : "";
+    return query ? `${fullStr}?${query}` : fullStr;
   }
-  return url.toString();
 }
 
 export function getExportUrl(municipio = "3304557", format: "csv" | "json" = "csv"): string {
