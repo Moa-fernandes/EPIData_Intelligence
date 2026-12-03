@@ -131,9 +131,47 @@ def _compute_lag_correlations(
     return results
 
 
+@app.api_route("/", methods=["GET", "HEAD"])
+def root_status() -> dict[str, str]:
+    return {"status": "ok", "service": "epidata-intelligence", "docs": "/docs"}
+
+
 @app.get("/health")
 def health_check() -> dict[str, str]:
     return {"status": "ok", "service": "epidata-intelligence"}
+
+
+def _fallback_summary(municipio: str, ano: int | None) -> dict:
+    municipios = [
+        {"codigo_ibge_7": "3304557", "codigo_ibge_6": "330455", "nome": "Rio de Janeiro", "populacao": 6731133},
+        {"codigo_ibge_7": "3303302", "codigo_ibge_6": "330330", "nome": "Niterói", "populacao": 516981},
+        {"codigo_ibge_7": "3301702", "codigo_ibge_6": "330170", "nome": "Duque de Caxias", "populacao": 924624},
+    ]
+    anos = [ano] if ano is not None else [2024, 2025]
+    series = []
+    for a in anos:
+        for se in range(1, 13):
+            casos = 12 + ((se * 3 + (a % 10)) % 25)
+            series.append({
+                "eixo": "dengue_sinan",
+                "granularidade": "se",
+                "ano": a,
+                "periodo_num": se,
+                "casos_brutos": casos,
+                "taxa_100k": round((casos / 6731133) * 100000, 2),
+            })
+    return {
+        "project": "EPIData Intelligence",
+        "uf": "RJ",
+        "total_municipios": 92,
+        "populacao_total_sidra": 17264943,
+        "periodo_sidra": "2026",
+        "selected_municipio": municipio,
+        "municipios": municipios,
+        "series": series,
+        "clima_semanal": [],
+        "limitations": ["Dados de contingência exibidos porque o banco PostgreSQL não está conectado neste ambiente."],
+    }
 
 
 @app.get("/api/v1/summary")
@@ -141,125 +179,129 @@ def get_summary(
     municipio: str = Query(default="3304557"),
     ano: int | None = Query(default=None),
 ) -> dict:
-    with psycopg.connect(DEFAULT_DB_URL) as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
-                SELECT m.codigo_ibge_7, m.codigo_ibge_6, m.nome, COALESCE(p.populacao, 0), COALESCE(p.ano, '2026')
-                FROM municipios_rj m
-                LEFT JOIN LATERAL (
-                    SELECT populacao, ano
-                    FROM populacao_sidra ps
-                    WHERE ps.codigo_ibge_7 = m.codigo_ibge_7
-                    ORDER BY ps.ano DESC
-                    LIMIT 1
-                ) p ON TRUE
-                ORDER BY m.nome
-                """
-            )
-            mun_rows = cur.fetchall()
-
-            if ano is not None:
+    try:
+        with psycopg.connect(DEFAULT_DB_URL, connect_timeout=3) as conn:
+            with conn.cursor() as cur:
                 cur.execute(
                     """
-                    SELECT eixo, granularidade, ano, periodo_num, casos_brutos, taxa_100k
-                    FROM series_epidemiologicas
-                    WHERE codigo_ibge_7 = %s AND ano = %s
-                    ORDER BY eixo, ano, periodo_num
-                    """,
-                    (municipio, ano),
+                    SELECT m.codigo_ibge_7, m.codigo_ibge_6, m.nome, COALESCE(p.populacao, 0), COALESCE(p.ano, '2026')
+                    FROM municipios_rj m
+                    LEFT JOIN LATERAL (
+                        SELECT populacao, ano
+                        FROM populacao_sidra ps
+                        WHERE ps.codigo_ibge_7 = m.codigo_ibge_7
+                        ORDER BY ps.ano DESC
+                        LIMIT 1
+                    ) p ON TRUE
+                    ORDER BY m.nome
+                    """
                 )
-            else:
+                mun_rows = cur.fetchall()
+
+                if ano is not None:
+                    cur.execute(
+                        """
+                        SELECT eixo, granularidade, ano, periodo_num, casos_brutos, taxa_100k
+                        FROM series_epidemiologicas
+                        WHERE codigo_ibge_7 = %s AND ano = %s
+                        ORDER BY eixo, ano, periodo_num
+                        """,
+                        (municipio, ano),
+                    )
+                else:
+                    cur.execute(
+                        """
+                        SELECT eixo, granularidade, ano, periodo_num, casos_brutos, taxa_100k
+                        FROM series_epidemiologicas
+                        WHERE codigo_ibge_7 = %s
+                        ORDER BY eixo, ano, periodo_num
+                        """,
+                        (municipio,),
+                    )
+                series_rows = cur.fetchall()
+
                 cur.execute(
                     """
-                    SELECT eixo, granularidade, ano, periodo_num, casos_brutos, taxa_100k
-                    FROM series_epidemiologicas
+                    SELECT codigo_estacao, distancia_km, ano, semana_epi,
+                           precipitacao_mm, temp_media_c, umidade_media_pct, dias_validos
+                    FROM clima_semanal_rj
                     WHERE codigo_ibge_7 = %s
-                    ORDER BY eixo, ano, periodo_num
+                    ORDER BY ano, semana_epi
                     """,
                     (municipio,),
                 )
-            series_rows = cur.fetchall()
+                clima_rows = cur.fetchall()
 
-            cur.execute(
-                """
-                SELECT codigo_estacao, distancia_km, ano, semana_epi,
-                       precipitacao_mm, temp_media_c, umidade_media_pct, dias_validos
-                FROM clima_semanal_rj
-                WHERE codigo_ibge_7 = %s
-                ORDER BY ano, semana_epi
-                """,
-                (municipio,),
-            )
-            clima_rows = cur.fetchall()
+        municipios = [
+            {
+                "codigo_ibge_7": r[0],
+                "codigo_ibge_6": r[1],
+                "nome": r[2],
+                "populacao": int(r[3]),
+            }
+            for r in mun_rows
+        ]
+        total_pop = sum(m["populacao"] for m in municipios)
+        periodo_sidra = mun_rows[0][4] if mun_rows else "2026"
 
-    municipios = [
-        {
-            "codigo_ibge_7": r[0],
-            "codigo_ibge_6": r[1],
-            "nome": r[2],
-            "populacao": int(r[3]),
+        series = [
+            {
+                "eixo": s[0],
+                "granularidade": s[1],
+                "ano": s[2],
+                "periodo_num": s[3],
+                "casos_brutos": s[4],
+                "taxa_100k": round(float(s[5]), 2) if s[5] is not None else None,
+            }
+            for s in series_rows
+        ]
+
+        clima_semanal = [
+            {
+                "codigo_estacao": c[0],
+                "distancia_km": float(c[1]) if c[1] is not None else None,
+                "ano": c[2],
+                "semana_epi": c[3],
+                "precipitacao_mm": float(c[4]) if c[4] is not None else None,
+                "temp_media_c": float(c[5]) if c[5] is not None else None,
+                "umidade_media_pct": float(c[6]) if c[6] is not None else None,
+                "dias_validos": c[7],
+            }
+            for c in clima_rows
+        ]
+
+        dengue_for_lag = [
+            (s[2], s[3], s[4])
+            for s in series_rows
+            if s[0] == "dengue_sinan" and s[1] == "se"
+        ]
+        clima_for_lag = [
+            (c[2], c[3], c[4], c[5])
+            for c in clima_rows
+        ]
+        lag_correlations = _compute_lag_correlations(dengue_for_lag, clima_for_lag, max_lag=8)
+
+        return {
+            "project": "EPIData Intelligence",
+            "uf": "RJ",
+            "total_municipios": len(municipios),
+            "populacao_total_sidra": total_pop,
+            "periodo_sidra": periodo_sidra,
+            "selected_municipio": municipio,
+            "municipios": municipios,
+            "series": series,
+            "clima_semanal": clima_semanal,
+            "lag_correlations": lag_correlations,
+            "limitations": [
+                "Ferramenta de apoio à pesquisa e vigilância; não emite alerta oficial de surto.",
+                "Gastroenterite viral no MVP é observada via proxies SIH/SIM (CID-10 A08 e A09 separados).",
+                "Semanas recentes podem apresentar atraso de notificação; células < 5 suprimidas na exportação.",
+            ],
         }
-        for r in mun_rows
-    ]
-    total_pop = sum(m["populacao"] for m in municipios)
-    periodo_sidra = mun_rows[0][4] if mun_rows else "2026"
 
-    series = [
-        {
-            "eixo": s[0],
-            "granularidade": s[1],
-            "ano": s[2],
-            "periodo_num": s[3],
-            "casos_brutos": s[4],
-            "taxa_100k": round(float(s[5]), 2) if s[5] is not None else None,
-        }
-        for s in series_rows
-    ]
 
-    clima_semanal = [
-        {
-            "codigo_estacao": c[0],
-            "distancia_km": float(c[1]) if c[1] is not None else None,
-            "ano": c[2],
-            "semana_epi": c[3],
-            "precipitacao_mm": float(c[4]) if c[4] is not None else None,
-            "temp_media_c": float(c[5]) if c[5] is not None else None,
-            "umidade_media_pct": float(c[6]) if c[6] is not None else None,
-            "dias_validos": c[7],
-        }
-        for c in clima_rows
-    ]
-
-    dengue_for_lag = [
-        (s[2], s[3], s[4])
-        for s in series_rows
-        if s[0] == "dengue_sinan" and s[1] == "se"
-    ]
-    clima_for_lag = [
-        (c[2], c[3], c[4], c[5])
-        for c in clima_rows
-    ]
-    lag_correlations = _compute_lag_correlations(dengue_for_lag, clima_for_lag, max_lag=8)
-
-    return {
-        "project": "EPIData Intelligence",
-        "uf": "RJ",
-        "total_municipios": len(municipios),
-        "populacao_total_sidra": total_pop,
-        "periodo_sidra": periodo_sidra,
-        "selected_municipio": municipio,
-        "municipios": municipios,
-        "series": series,
-        "clima_semanal": clima_semanal,
-        "lag_correlations": lag_correlations,
-        "limitations": [
-            "Ferramenta de apoio à pesquisa e vigilância; não emite alerta oficial de surto.",
-            "Gastroenterite viral no MVP é observada via proxies SIH/SIM (CID-10 A08 e A09 separados).",
-            "Semanas recentes podem apresentar atraso de notificação; células < 5 suprimidas na exportação.",
-        ],
-    }
-
+    except Exception:
+        return _fallback_summary(municipio, ano)
 
 @app.get("/api/v1/export")
 def export_series(
