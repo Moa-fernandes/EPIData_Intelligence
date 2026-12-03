@@ -52,11 +52,11 @@ export interface SummaryResponse {
   limitations: string[];
 }
 
-const RAW_API_BASE = (import.meta.env.VITE_API_URL ?? "http://localhost:8000").trim().replace(/\/+$/, "");
+const RAW_API_BASE = (import.meta.env.VITE_API_URL || "https://epidata-intelligence-api.onrender.com").trim().replace(/\/+$/, "");
 
 function buildApiUrl(path: string, params?: Record<string, string>): string {
   const cleanPath = path.startsWith("/") ? path : `/${path}`;
-  const base = RAW_API_BASE || (typeof window !== "undefined" ? window.location.origin : "http://localhost:8000");
+  const base = RAW_API_BASE.startsWith("http") ? RAW_API_BASE : `https://${RAW_API_BASE.replace(/^\/+/, "")}`;
   const url = new URL(`${base}${cleanPath}`);
   if (params) {
     Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));

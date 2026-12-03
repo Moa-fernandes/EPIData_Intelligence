@@ -6,7 +6,7 @@ interface LoginModalProps {
   onAuthenticated: (session: { username: string; role: string; token: string }) => void;
 }
 
-const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const API_BASE = (import.meta.env.VITE_API_URL || "https://epidata-intelligence-api.onrender.com").trim().replace(/\/+$/, "");
 
 export const LoginModal: React.FC<LoginModalProps> = ({ open, onClose, onAuthenticated }) => {
   const [username, setUsername] = useState("AdminMoa");

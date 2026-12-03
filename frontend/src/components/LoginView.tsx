@@ -11,7 +11,7 @@ interface LoginViewProps {
   onSuccess: (session: AuthSession) => void;
 }
 
-const API_BASE = ((import.meta as any).env?.VITE_API_URL || "").replace(/\/+$/, "");
+const API_BASE = ((import.meta as any).env?.VITE_API_URL || "https://epidata-intelligence-api.onrender.com").trim().replace(/\/+$/, "");
 
 export const LoginView: React.FC<LoginViewProps> = ({ onSuccess }) => {
   const [username, setUsername] = useState("");
