@@ -331,3 +331,36 @@ def export_series(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="epidata_{municipio}.csv"'},
     )
+
+# --- Segurança, Headers HTTP, WAF leve e Rotas Científicas (Itens 5, 6 e 7) ---
+from urllib.parse import unquote_plus as _unquote_plus
+from fastapi import Request as _FastAPIRequest
+from fastapi.responses import JSONResponse as _JSONResponse
+from app.api.security_and_science import router as _sec_sci_router
+
+_SUSPICIOUS_PATTERNS = ("<script", "javascript:", "union select", "drop table", "../", "..\\")
+
+
+@app.middleware("http")
+async def epidata_security_middleware(request: _FastAPIRequest, call_next):
+    decoded_target = _unquote_plus(f"{request.url.path}?{request.url.query}").lower()
+    if any(pat in decoded_target for pat in _SUSPICIOUS_PATTERNS):
+        return _JSONResponse(
+            status_code=400,
+            content={"detail": "Requisição bloqueada por política de segurança (WAF)."},
+        )
+
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+        "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+        "connect-src 'self' http://127.0.0.1:8000 http://localhost:8000 https:;"
+    )
+    return response
+
+
+app.include_router(_sec_sci_router)

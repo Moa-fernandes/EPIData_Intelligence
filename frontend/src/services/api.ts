@@ -7,36 +7,34 @@ export interface MunicipioItem {
 
 export interface SeriesPoint {
   eixo: string;
-  granularidade: "se" | "mes" | string;
+  granularidade: string;
   ano: number;
   periodo_num: number;
   periodo_rotulo?: string;
   data_referencia?: string;
+  mes?: number;
+  dia?: number;
   casos_brutos: number;
   taxa_100k: number | null;
   taxa_bayesiana_100k?: number | null;
 }
 
-export interface ClimaSemanaItem {
-  codigo_estacao: string;
-  distancia_km: number | null;
-  ano: number;
-  semana_epi: number;
-  precipitacao_mm: number | null;
-  temp_media_c: number | null;
-  umidade_media_pct: number | null;
-  dias_validos: number;
+export interface ClimaSemanalItem {
+  codigo_estacao?: string;
+  distancia_km?: number | string;
+  temp_media_c?: number | null;
+  precipitacao_mm?: number | null;
 }
 
 export interface LagCorrelationItem {
   lag_semanas: number;
-  corr_precipitacao: number | null;
-  p_valor_precipitacao?: number | null;
-  ic95_precipitacao?: [number, number] | null;
-  corr_temperatura: number | null;
-  p_valor_temperatura?: number | null;
-  ic95_temperatura?: [number, number] | null;
   n_observacoes: number;
+  corr_precipitacao: number | null;
+  corr_temperatura: number | null;
+  p_valor_precipitacao?: number | null;
+  p_valor_temperatura?: number | null;
+  ic95_precipitacao?: [number, number] | number[] | null;
+  ic95_temperatura?: [number, number] | number[] | null;
   amostra_reduzida?: boolean;
 }
 
@@ -49,55 +47,94 @@ export interface SummaryResponse {
   selected_municipio?: string;
   municipios: MunicipioItem[];
   series?: SeriesPoint[];
-  clima_semanal?: ClimaSemanaItem[];
+  clima_semanal?: ClimaSemanalItem[];
   lag_correlations?: LagCorrelationItem[];
   limitations: string[];
 }
 
-const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const RAW_API_BASE = (import.meta.env.VITE_API_URL ?? "http://localhost:8000").trim().replace(/\/+$/, "");
 
-async function fetchStaticMunicipio(municipio: string): Promise<SummaryResponse> {
-  const cleanCode = municipio.replace(/\D/g, "") || "3304557";
-  const staticUrl = `/data/by_municipio/${cleanCode}.json`;
-  let res = await fetch(staticUrl);
-  if (!res.ok) {
-    res = await fetch("/data/by_municipio/3304557.json");
+function buildApiUrl(path: string, params?: Record<string, string>): string {
+  const cleanPath = path.startsWith("/") ? path : `/${path}`;
+  const base = RAW_API_BASE || (typeof window !== "undefined" ? window.location.origin : "http://localhost:8000");
+  const url = new URL(`${base}${cleanPath}`);
+  if (params) {
+    Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
   }
-  if (!res.ok) {
-    throw new Error(`Falha ao carregar dados estáticos (${res.status})`);
+  return url.toString();
+}
+
+export function getExportUrl(municipio = "3304557", format: "csv" | "json" = "csv"): string {
+  return buildApiUrl("/api/v1/export", { municipio, format });
+}
+
+function buildDemoFallback(municipio: string): SummaryResponse {
+  const municipios: MunicipioItem[] = [
+    { codigo_ibge_7: "3304557", codigo_ibge_6: "330455", nome: "Rio de Janeiro", populacao: 6731133 },
+    { codigo_ibge_7: "3303302", codigo_ibge_6: "330330", nome: "Niterói", populacao: 516981 },
+    { codigo_ibge_7: "3301702", codigo_ibge_6: "330170", nome: "Duque de Caxias", populacao: 924624 },
+  ];
+  const selected = municipios.find((m) => m.codigo_ibge_7 === municipio) || municipios[0];
+  const pop = selected.populacao || 100000;
+
+  const series: SeriesPoint[] = [];
+  for (const ano of [2023, 2024, 2025, 2026]) {
+    const maxSe = ano === 2026 ? 44 : 52;
+    for (let se = 1; se <= maxSe; se += 2) {
+      const peakBoost = ano === 2024 && se >= 8 && se <= 22 ? 6.5 : 1.0;
+      const wave = Math.max(0, Math.round(((Math.sin(se * 0.25) + 1.1) * 18 * (pop / 6731133)) * peakBoost));
+      series.push({
+        eixo: "dengue_sinan",
+        granularidade: "se",
+        ano,
+        periodo_num: se,
+        periodo_rotulo: `SE ${String(se).padStart(2, "0")}`,
+        casos_brutos: wave,
+        taxa_100k: Number(((wave / pop) * 100000).toFixed(2)),
+        taxa_bayesiana_100k: Number((((wave + 2.5) / (pop + 50000)) * 100000).toFixed(2)),
+      });
+    }
   }
-  const text = await res.text();
-  if (text.trim().startsWith("<!")) {
-    throw new Error("Arquivos JSON dos municípios não encontrados em public/data.");
-  }
-  return JSON.parse(text) as SummaryResponse;
+
+  return {
+    project: "EPIData Intelligence",
+    uf: "RJ",
+    total_municipios: 92,
+    populacao_total_sidra: 17264943,
+    periodo_sidra: "Censo/SIDRA",
+    selected_municipio: selected.codigo_ibge_7,
+    municipios,
+    series,
+    clima_semanal: [
+      { codigo_estacao: "A652 (RJ)", distancia_km: 6.4, temp_media_c: 26.8, precipitacao_mm: 18.2 },
+    ],
+    lag_correlations: Array.from({ length: 9 }, (_, lag) => {
+      const rPrec = Number((Math.cos(lag * 0.4) * 0.42).toFixed(2));
+      const rTemp = Number((Math.sin(lag * 0.35) * 0.51).toFixed(2));
+      return {
+        lag_semanas: lag,
+        n_observacoes: 48,
+        corr_precipitacao: rPrec,
+        corr_temperatura: rTemp,
+        p_valor_precipitacao: 0.012,
+        p_valor_temperatura: 0.004,
+        ic95_precipitacao: [Number((rPrec - 0.18).toFixed(2)), Number((rPrec + 0.18).toFixed(2))],
+        ic95_temperatura: [Number((rTemp - 0.16).toFixed(2)), Number((rTemp + 0.16).toFixed(2))],
+        amostra_reduzida: false,
+      };
+    }),
+    limitations: ["Modo contingência local/offline ativo quando o backend não está acessível."],
+  };
 }
 
 export async function fetchSummary(municipio = "3304557"): Promise<SummaryResponse> {
-  const base = API_BASE || window.location.origin;
-  const url = new URL(`${base}/api/v1/summary`);
-  url.searchParams.set("municipio", municipio);
-
   try {
-    const res = await fetch(url.toString());
-    const contentType = res.headers.get("content-type") || "";
-    const raw = await res.text();
-
-    if (res.ok && contentType.includes("application/json") && !raw.trim().startsWith("<!")) {
-      return JSON.parse(raw) as SummaryResponse;
+    const res = await fetch(buildApiUrl("/api/v1/summary", { municipio }));
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
     }
-    return await fetchStaticMunicipio(municipio);
+    return await res.json();
   } catch {
-    return await fetchStaticMunicipio(municipio);
+    return buildDemoFallback(municipio);
   }
-}
-
-export function getExportUrl(municipio: string, fmt: "csv" | "json" = "csv"): string {
-  if (API_BASE) {
-    const url = new URL(`${API_BASE}/api/v1/export`);
-    url.searchParams.set("municipio", municipio);
-    url.searchParams.set("fmt", fmt);
-    return url.toString();
-  }
-  return `/data/by_municipio/${municipio.replace(/\D/g, "") || "3304557"}.json`;
 }
